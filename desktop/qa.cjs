@@ -133,7 +133,7 @@ assert.equal(await run("document.querySelectorAll('#catalog-section-0 .catalog-c
 assert.equal(await run("document.querySelectorAll('.catalog-expand').length"),0);
 await input('#catalog-query','第二分类课程');assert.equal(await run("document.querySelectorAll('.catalog-group-section').length"),1);await input('#catalog-query','');
 await capture('catalog');
-await action('buy:buy-1');await wait("document.querySelector('dialog').textContent.includes('服务端课程简介')");await capture('purchase');
+await action('buy:buy-1');await wait("document.querySelector('dialog').textContent.includes('服务端课程简介')");await capture('purchase');assert.equal(await run("document.querySelector('dialog [data-action=\"support\"]')"),null,'购课弹框不再有在线客服按钮');assert.ok(await run("!!document.querySelector('dialog .modal-x')"),'购课弹框右上角有 X');assert.ok(await run("document.querySelector('dialog').textContent.includes('点击选择 微信 / 支付宝 扫码购买')"));assert.equal(await run("document.querySelector('dialog').textContent.includes('未获得该课程授权')"),false);
 await action('pay-wechat');await wait("document.querySelector('.payment-view img')?.naturalWidth>0");assert.equal(fixture.state.paymentCreates,1);await capture('payment');await action('dismiss');await action('buy:buy-1');await action('pay-wechat');await wait("document.querySelector('.payment-view img')?.naturalWidth>0");assert.equal(fixture.state.orderCloses,1,'关闭弹框应自动关单');assert.equal(fixture.state.paymentCreates,2,'关闭后重新打开应创建新订单');fixture.state.pollDelay=3500;fixture.state.orderStatus='paid';await wait("document.querySelector('dialog').textContent.includes('支付成功')");assert.equal(fixture.state.pollMax,1,'支付状态查询不可重叠');fixture.state.pollDelay=0;await action('dismiss');
 await action('buy:buy-1');await action('pay-alipay');await wait("document.querySelector('.payment-view img')?.naturalWidth>0&&document.querySelector('dialog').textContent.includes('支付宝')");assert.equal(fixture.state.paymentCreates,3,'支付宝下单应新建订单');await capture('payment-alipay');await action('dismiss');const createsBeforeDisabled=fixture.state.paymentCreates;
 fixture.state.payEnabled=false;await action('buy:buy-1');await action('pay-wechat');await wait("document.querySelector('dialog').textContent.includes('暂未开通微信支付')");assert.equal(fixture.state.paymentCreates,createsBeforeDisabled);await action('dismiss');fixture.state.payEnabled=true;
@@ -148,7 +148,7 @@ fixture.state.noNotes=true;await action('go:home');await wait("!!document.queryS
 fixture.state.noNotes=false;await action('go:home');await wait("!!document.querySelector('.mine-card')");await action('owned:course-1');await wait("!!document.querySelector('.notes-download')");await capture('detail');
 await action('lesson:lesson-1');await wait("!!document.querySelector('#video')?.getAttribute('src')");await wait("document.querySelector('#video').duration>0&&document.querySelector('#video').readyState>=2");
 await click('.media-toggle');await wait("document.querySelector('#video').paused");
-await run("(()=>{const select=document.querySelector('.media-rate');select.value='4';select.dispatchEvent(new Event('change',{bubbles:true}));})()");assert.equal(await run("document.querySelector('#video').playbackRate"),4);
+await run("(()=>{const select=document.querySelector('.media-rate');select.value='2';select.dispatchEvent(new Event('change',{bubbles:true}));})()");assert.equal(await run("document.querySelector('#video').playbackRate"),2);assert.equal(await run("[...document.querySelectorAll('.media-rate option')].map(o=>o.value).join(',')"),'0.8,1,1.5,2');
 await input('.media-volume','0.3');assert.ok(await run("Math.abs(document.querySelector('#video').volume-.3)<.01"));
 assert.equal(await run("document.querySelectorAll('.media-brightness').length"),0,'亮度调节已移除');assert.equal(await run("document.querySelector('#video').style.filter"),'');
 await input('.media-seek','35');await wait("document.querySelector('#video').currentTime>1");
@@ -168,18 +168,34 @@ fixture.state.fail=true;await action('go:tools');await wait("document.querySelec
 fixture.state.slow=true;await click('.resource-level-secondary button:nth-child(2)');await click('.resource-level-secondary button');await click('.resource-level-secondary button:nth-child(2)');await new Promise(r=>setTimeout(r,350));assert.equal(await run("document.querySelectorAll('#results .resource-card').length"),1);fixture.state.slow=false;
 fixture.state.loggedIn=false;await action('go:models');await wait("!!document.querySelector('#login')");
 fixture.state.captcha='text';await input('[name=account]','test-student');await input('[name=password]','synthetic-password');await click('[type=submit]');await wait("!!document.querySelector('#captcha-code')");await input('#captcha-code','FAIL');await wait("document.querySelector('.captcha-error')?.textContent.includes('验证码错误')");await input('#captcha-code','TEST');await wait("!!document.querySelector('.mine-grid')");
-await action('account');
-await wait("document.querySelector('#account-student-level')?.textContent==='暂未设置'");
+// Exercise the cached label while the fixture's profile response is still in flight.
+// Join the same in-flight request before changing the fixture or reopening the modal.
+const refreshAccount=async level=>{
+ await action('account');
+ await run("window.okplayApi.request('/auth/me').then(()=>true)");
+ await wait("document.querySelector('#account-student-level')?.textContent==="+JSON.stringify(level));
+};
+// dialog.close() queues a close event; that listener invalidates the old modal token.
+// Reopen only after the listeners for the old dialog have run.
+const closeAccount=()=>run(`new Promise((resolve,reject)=>{
+ const dialog=document.querySelector('dialog'),button=dialog.querySelector('[data-action="dismiss"]');
+ if(!dialog.open||!button){reject(Error('账号弹窗未打开'));return;}
+ const listener=()=>{clearTimeout(timer);resolve(true);};
+ const timer=setTimeout(()=>{dialog.removeEventListener('close',listener);reject(Error('账号弹窗关闭事件超时'));},2000);
+ dialog.addEventListener('close',listener,{once:true});
+ button.click();
+})`);
+fixture.state.accountResponseDelay=180;
+await refreshAccount('暂未设置');
+fixture.state.accountResponseDelay=0;
 assert.equal(await run("document.querySelector('.sidebar .account span').textContent"),'验收学员');
 assert.match(await run("document.querySelector('dialog').textContent"),/账号：test-student/);
-await action('dismiss');
+await closeAccount();
 fixture.state.studentLevel={level:2,name:'进阶学员'};
-await action('account');
-await wait("document.querySelector('#account-student-level')?.textContent==='Lv.2 · 进阶学员'");
+await refreshAccount('Lv.2 · 进阶学员');
+await closeAccount();
 fixture.state.studentLevel={level:2,name:'实战学员'};
-await action('dismiss');
-await action('account');
-await wait("document.querySelector('#account-student-level')?.textContent==='Lv.2 · 实战学员'");
+await refreshAccount('Lv.2 · 实战学员');
 await action('logout');await wait("!!document.querySelector('#login')");assert.equal(fixture.state.loggedIn,false);
 fixture.state.captcha='slider';await input('[name=account]','test-student');await input('[name=password]','synthetic-password');await click('[type=submit]');await wait("!!document.querySelector('.captcha-puzzle[role=slider]')");
 assert.equal(await run("document.querySelector('dialog input[type=range]')"),null);

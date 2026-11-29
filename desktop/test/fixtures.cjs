@@ -37,7 +37,11 @@ function createFixture(){
   if(p==='/api/contact'){if(state.contactDelay)await new Promise(r=>setTimeout(r,state.contactDelay));return json({settings:{qr1:image,hotline1:'10000',hotline2:'',email:'test@example.com',wechatId:'test'}});}
   if(!state.loggedIn)return json({message:'请先登录'},401);
   if(state.fail&&p.startsWith('/api/resources/'))return json({message:'资源暂时不可用'},503);
-  if(p==='/api/auth/me')return json({account:{id:'test-account',username:'test-student',displayName:'验收学员',studentLevel:state.studentLevel}});
+  if(p==='/api/auth/me'){
+   const profile={id:'test-account',username:'test-student',displayName:'验收学员',studentLevel:state.studentLevel};
+   if(state.accountResponseDelay)await new Promise(resolve=>setTimeout(resolve,state.accountResponseDelay));
+   return json({account:profile});
+  }
   const groups=kind=>[{id:kind+'-group-1',name:kind+'一级甲',subs:[{id:kind+'-sub-1',name:'二级甲',itemCount:20},{id:kind+'-sub-2',name:'二级乙',itemCount:1}]},{id:kind+'-group-2',name:kind+'一级乙',subs:[{id:kind+'-sub-3',name:'二级丙',itemCount:0}]}];
   if(p==='/api/bootstrap')return json({courses:Array.from({length:6},(_,i)=>({...mine,id:i?'course-'+(i+1):mine.id,title:i?'接口课程'+(i+1):mine.title,completedLessons:i===1?2:0,progressPercent:i===1?100:0,...(i===0?{difficulty:2}:{})})),videos:state.noVideos?[]:Array.from({length:7},(_,i)=>({id:'video-'+(i+1),title:i?'接口独立视频'+(i+1):'接口独立视频',coverUrl:image})),available:catalog,resources:Object.fromEntries(kinds.map(k=>[k,groups(k)]))});
   if(p==='/api/activation-codes/redeem'){const {code}=await request.json();return code==='TEST-CODE'?json({courseId:'course-1',courseTitle:'接口课程甲',granted:true}):json({message:'激活码无效'},400);}

@@ -1,6 +1,6 @@
 {
   "name": "okplay-desktop",
-  "version": "0.5.6",
+  "version": "0.5.13",
   "private": true,
   "main": "main.cjs",
   "scripts": {
@@ -43,6 +43,8 @@
       "app/vendor/**",
       "app/assets/nav*.png",
       "app/assets/avatar.png",
+      "app/assets/pay-*.png",
+      "app/assets/consult-*.png",
       "app/assets/ok-logo.webp",
       "app/assets/login-bg.mp4",
       "app/assets/icon.ico",

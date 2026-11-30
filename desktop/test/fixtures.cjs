@@ -4,10 +4,10 @@ const path=require('node:path');
 const origin='https://learn.okyolo.com';
 const image='/test/cover.png';
 const mine={id:'course-1',title:'接口课程甲',coverUrl:image,chapterCount:1,lessonCount:2,completedLessons:0,progressPercent:0};
-const catalog={showAvailable:true,categories:[{id:'category-1',name:'服务端课程分类',courses:Array.from({length:8},(_,i)=>({id:'buy-'+(i+1),title:i?'接口可购课程'+(i+1):'接口可购课程',coverUrl:image,chapterCount:2,lessonCount:4,amount:99,intro:'服务端课程简介',purchaseUrl:'https://example.com/course'}))},{id:'category-2',name:'第二课程分类',courses:[{id:'other-1',title:'第二分类课程',coverUrl:image,chapterCount:1,lessonCount:3,amount:null,intro:'第二组简介'}]}]};
+const catalog={showAvailable:true,categories:[{id:'category-1',name:'服务端课程分类',courses:Array.from({length:8},(_,i)=>({id:'buy-'+(i+1),title:i?'接口可购课程'+(i+1):'接口可购课程',coverUrl:image,chapterCount:2,lessonCount:4,amount:99,intro:'服务端课程简介',purchaseUrl:'https://example.com/course',...(i===0?{difficulty:4}:{})}))},{id:'category-2',name:'第二课程分类',courses:[{id:'other-1',title:'第二分类课程',coverUrl:image,chapterCount:1,lessonCount:3,amount:null,intro:'第二组简介'}]}]};
 function createFixture(){
  const crypto=require('node:crypto'),pair=crypto.generateKeyPairSync('ed25519');
- const state={loggedIn:false,noVideos:false,noNotes:false,captcha:'off',fail:false,slow:false,calls:[],reports:[],released:0,openedUrls:[],orderStatus:'pending',payEnabled:true,paymentCreates:0,orderCloses:0};
+ const state={loggedIn:false,noVideos:false,noNotes:false,captcha:'off',emptyCourses:false,fail:false,slow:false,calls:[],reports:[],released:0,openedUrls:[],orderStatus:'pending',payEnabled:true,paymentCreates:0,orderCloses:0};
  const kinds=['tool','source','effect','asset','platform'];
  const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json'}});
  const handler=async(request,session)=>{
@@ -34,6 +34,8 @@ function createFixture(){
    return json({account:{id:'test-account',username:'test-student',displayName:'验收学员'}});
   }
   if(p==='/api/auth/logout'){state.loggedIn=false;await session.cookies.remove(origin,'fixture-session');return new Response(null,{status:204});}
+  if(p==='/api/auth/sms-code'&&request.method==='POST'){const {phone,inviteCode}=await request.json();if(!/^[A-Za-z0-9]{6,32}$/.test(String(inviteCode||'')))return json({message:'邀请码无效或已用完，请联系客服'},400);return /^1[3-9]\d{9}$/.test(String(phone))?json({ok:true,retryAfterSeconds:1}):json({message:'手机号格式不正确'},400);}
+  if(p==='/api/auth/register'&&request.method==='POST'){const body=await request.json();return json({account:{username:String(body.username||'test-user')}});}
   if(p==='/api/contact'){if(state.contactDelay)await new Promise(r=>setTimeout(r,state.contactDelay));return json({settings:{qr1:image,hotline1:'10000',hotline2:'',email:'test@example.com',wechatId:'test'}});}
   if(!state.loggedIn)return json({message:'请先登录'},401);
   if(state.fail&&p.startsWith('/api/resources/'))return json({message:'资源暂时不可用'},503);
@@ -43,7 +45,7 @@ function createFixture(){
    return json({account:profile});
   }
   const groups=kind=>[{id:kind+'-group-1',name:kind+'一级甲',subs:[{id:kind+'-sub-1',name:'二级甲',itemCount:20},{id:kind+'-sub-2',name:'二级乙',itemCount:1}]},{id:kind+'-group-2',name:kind+'一级乙',subs:[{id:kind+'-sub-3',name:'二级丙',itemCount:0}]}];
-  if(p==='/api/bootstrap')return json({courses:Array.from({length:6},(_,i)=>({...mine,id:i?'course-'+(i+1):mine.id,title:i?'接口课程'+(i+1):mine.title,completedLessons:i===1?2:0,progressPercent:i===1?100:0,...(i===0?{difficulty:2}:{})})),videos:state.noVideos?[]:Array.from({length:7},(_,i)=>({id:'video-'+(i+1),title:i?'接口独立视频'+(i+1):'接口独立视频',coverUrl:image})),available:catalog,resources:Object.fromEntries(kinds.map(k=>[k,groups(k)]))});
+  if(p==='/api/bootstrap')return json({courses:state.emptyCourses?[]:Array.from({length:6},(_,i)=>({...mine,id:i?'course-'+(i+1):mine.id,title:i?'接口课程'+(i+1):mine.title,completedLessons:i===1?2:0,progressPercent:i===1?100:0,...(i===0?{difficulty:2}:{})})),videos:state.noVideos?[]:Array.from({length:7},(_,i)=>({id:'video-'+(i+1),title:i?'接口独立视频'+(i+1):'接口独立视频',coverUrl:image})),available:catalog,resources:Object.fromEntries(kinds.map(k=>[k,groups(k)]))});
   if(p==='/api/activation-codes/redeem'){const {code}=await request.json();return code==='TEST-CODE'?json({courseId:'course-1',courseTitle:'接口课程甲',granted:true}):json({message:'激活码无效'},400);}
   if(/^\/api\/pay\/orders\/[A-Za-z0-9_-]+\/close$/.test(p)){state.orderCloses++;return json({closed:true});}
   if(p==='/api/pay/channels')return json({wechat:state.payEnabled,alipay:state.payEnabled,currency:'CNY'});

@@ -12,6 +12,7 @@ let page='loading',account=null,data=null,course=null,currentLesson=null,current
 const baseResourceLimit=()=>innerWidth<800?9:18;
 let groups=[],primary=0,secondary=0,resourcePage=0,resourceLimit=baseResourceLimit(),resourceItems=[],resourceTotal=0,resourceLoading=false,resourceError='';
 let pickedCourse=null,payTimer=null,paySeq=0,paymentCreating=false,payPollAbort=null,activePayOrder=null;
+let regCodeTimer=null,pendingRegisterAccount='';
 const pendingPaymentOrders=new Map();
 let catalogGroup=0,catalogQuery='',searchTimer,searchSeq=0,loginBusy=false,authSubmitting=false,captcha=null,captchaTimer,captchaCountdownTimer,captchaCredentials=null,externalUrl='';
 let controls=null,media=null,hls=null,grant=null,heartbeat=null,progressSequence=0,playerEpoch=0,playerError='',notes='',rate=1,muted=false;
@@ -44,7 +45,7 @@ function fitAccountLabel(){
  while(el.scrollWidth>el.clientWidth&&size>7){size-=0.5;el.style.fontSize=size+'px';}
 }
 function sidebar(){const current=kinds[page]||page==='catalog'?page:'home';return `<aside class="sidebar"><nav>${pages.map(([id,title,icon])=>`<button class="navitem ${current===id?'selected':''}" data-action="go:${id}" ${current===id?'aria-current="page"':''}>${asset('nav'+icon,'navicon')}${title}</button>`).join('')}</nav><button class="account" data-action="account">${asset('avatar','avatar')}<span>${esc(account?.studentLevel?.name?.trim()||account?.displayName||account?.username||'我的账号')}</span><span class="chev"></span></button></aside>`;}
-function login(){return `<div class="login"><video class="login-background" src="assets/login-bg.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><div class="login-brandbar">${brand('login-brand')}<span>You Only Live Once！人生只有一次，放手干吧！OK yolo!</span></div><div class="login-panel"><form id="login" class="legacy-login-card" novalidate><h1><span class="welcome">WELCOME</span>·欢迎来到ok学院</h1><p class="login-intro">⚠️不支持注册，请联系客服获取【专属账号】</p><div class="auth-field"><label for="account">专属账号：</label><input id="account" name="account" required maxlength="128" inputmode="numeric" pattern="[0-9]*" autocomplete="username" placeholder="请输入用户名" value="${esc(remembered)}"></div><div class="auth-field"><label for="password">密码：</label><input id="password" name="password" required maxlength="512" type="password" autocomplete="current-password" placeholder="请输入密码"></div><label class="remember"><input type="checkbox" name="remember" ${remembered?'checked':''}>记住账号</label><button type="submit" class="btn primary">登录</button>${btn('申请账号','support','btn login-apply')}<p id="login-error" role="status" aria-live="polite"></p><p class="login-hint">手机/平板：[微信小程序] 搜索【ok基地】</p></form></div><p class="login-footer">©ok基地2026 版权所有。 <button data-action="legal:icp">蜀ICP备2026044086号</button> <button data-action="legal:police">川公网安备51011402001125号</button> ICP增值电信业务经营许可证川B2-20230509 · 商标号：第42类 93966283 ·《出版物经营许可证》新出发蓉零字第CH-B5354号</p></div>`;}
+function login(){return `<div class="login"><video class="login-background" src="assets/login-bg.mp4" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video><div class="login-brandbar">${brand('login-brand')}<span>You Only Live Once！人生只有一次，放手干吧！OK yolo!</span></div><div class="login-panel"><form id="login" class="legacy-login-card" novalidate><h1><span class="welcome">WELCOME</span>·欢迎来到ok学院</h1><p class="login-intro">⚠️不支持注册，请联系客服获取【专属账号】</p><div class="auth-field"><label for="account">专属账号：</label><input id="account" name="account" required maxlength="128" autocomplete="username" placeholder="请输入用户名" value="${esc(remembered)}"></div><div class="auth-field"><label for="password">密码：</label><input id="password" name="password" required maxlength="512" type="password" autocomplete="current-password" placeholder="请输入密码"></div><label class="remember"><input type="checkbox" name="remember" ${remembered?'checked':''}>记住账号</label><button type="submit" class="btn primary">登录</button>${btn('注册账号','register','btn login-apply')}<p id="login-error" role="status" aria-live="polite"></p><p class="login-hint">手机/平板：[微信小程序] 搜索【ok基地】</p></form></div><p class="login-footer">©ok基地2026 版权所有。 <button data-action="legal:icp">蜀ICP备2026044086号</button> <button data-action="legal:police">川公网安备51011402001125号</button> ICP增值电信业务经营许可证川B2-20230509 · 商标号：第42类 93966283 ·《出版物经营许可证》新出发蓉零字第CH-B5354号</p></div>`;}
 function mineCard(c,index=0){
  const completed=c.lessonCount>0&&c.completedLessons>=c.lessonCount;
  const level=Math.min(5,Math.max(0,Math.round(Number(c.difficulty)||0)));
@@ -52,7 +53,7 @@ function mineCard(c,index=0){
 }
 function home(){
  if(!data)return '<div class="content"><p>正在载入学习中心…</p></div>';
- return `<div class="home content"><div class="home-head"><span class="detail-eyebrow">LEARNING</span><h1>学习中心</h1>${btn('激活课程','activate','btn toolbar-blue')}${searchButton('搜索我的课程','home-search')}${btn(asset('consult-vbchat','consult-icon')+'在线咨询','support','btn toolbar-consult')}</div><div class="section-title mine-heading"><h2>我的课程</h2><span class="authorization-tag">已授权</span></div><div class="mine-grid">${data.courses.map(mineCard).join('')||'<p class="empty">当前账号还没有已授权的课程。请联系课程管理员确认。</p>'}</div>${data.videos.length?`<section class="standalone-section"><h2>其他教程</h2><div class="standalone-grid">${data.videos.map(v=>`<button class="pane standalone-card" data-action="standalone:${esc(v.id)}"><span class="standalone-cover">${picture(v.coverUrl,'',v.title,{small:v.coverUrlSmall})}</span><h3>${esc(v.title)}</h3></button>`).join('')}</div></section>`:''}</div>`;
+ return `<div class="home content"><div class="home-head"><span class="detail-eyebrow">LEARNING</span><h1>学习中心</h1>${btn('激活课程','activate','btn activate-btn')}${btn(asset('consult-vbchat','consult-icon')+'在线咨询','support','btn toolbar-consult')}</div><div class="section-title mine-heading"><h2>我的课程</h2><span class="mine-heading-right">${data.courses.length?'<span class="authorization-tag">已授权</span>':''}${data.courses.length?'':'<span class="mine-empty">当前账号还没有已授权的课程。请到左侧 「全部课程」 中选取Ai相关课程。</span>'}</span></div><div class="mine-grid">${data.courses.map(mineCard).join('')}</div>${data.videos.length?`<section class="standalone-section"><h2>其他教程</h2><div class="standalone-grid">${data.videos.map(v=>`<button class="pane standalone-card" data-action="standalone:${esc(v.id)}"><span class="standalone-cover">${picture(v.coverUrl,'',v.title,{small:v.coverUrlSmall})}</span><h3>${esc(v.title)}</h3></button>`).join('')}</div></section>`:''}</div>`;
 }
 function catalogCard(c){const level=Math.min(5,Math.max(0,Math.round(Number(c.difficulty)||0)));return `<button class="pane catalog-card" data-action="buy:${esc(c.id)}"><span class="catalog-cover">${picture(c.coverUrl,'',c.title,{small:c.coverUrlSmall})}<span class="catalog-lesson-count">${esc(c.lessonCount)} 课时</span></span><h3>${esc(c.title)}</h3><span class="catalog-meta">${c.amount==null?'':`<span class="catalog-price">¥${Number(c.amount).toLocaleString('zh-CN',{maximumFractionDigits:2})}</span>`}${level?`<span class="difficulty" role="img" aria-label="难易度 ${level} 星，共 5 星"><span>难易度</span><span class="filled-stars">${'★'.repeat(level)}</span><span class="empty-stars">${'★'.repeat(5-level)}</span></span>`:''}</span></button>`;}
 function catalogCards(){
@@ -60,7 +61,7 @@ function catalogCards(){
  // 全部课程默认展示每一组的全部课程，不再提供“显示全部 / 收起”。
  return categories.map((group,i)=>{const rows=group.courses.filter(c=>c.title.toLowerCase().includes(catalogQuery.toLowerCase()));if(!rows.length)return '';return `<section id="catalog-section-${i}" class="catalog-group-section"><h2>${esc(group.name)}</h2><div class="catalog-grid">${rows.map(catalogCard).join('')}</div></section>`;}).join('')||'<p class="empty">没有找到匹配的课程</p>';
 }
-function catalog(){const cats=data?.available?.categories||[],open=data?.available?.showAvailable;return `<div class="catalog content"><div class="catalog-head">${open?`<nav class="filters" aria-label="课程分类">${cats.map((c,i)=>btn(esc(c.name),'catalog-group:'+i,'btn toolbar-blue')).join('')}</nav>`:''}${searchInput('搜索全部课程','catalog-query')}${btn(asset('consult-vbchat','consult-icon')+'在线咨询','support','btn toolbar-consult')}</div>${open?`<div id="results">${catalogCards()}</div>`:'<p class="empty">管理员暂未开放全部课程，已授权课程可在学习中心查看。</p>'}</div>`;}
+function catalog(){const cats=data?.available?.categories||[],open=data?.available?.showAvailable;return `<div class="catalog content"><div class="catalog-head"><span class="detail-eyebrow">ALL COURSES</span><h1>全部课程</h1>${btn('激活课程','activate','btn activate-btn')}${btn(asset('consult-vbchat','consult-icon')+'在线咨询','support','btn toolbar-consult')}</div>${open?`<div id="results">${catalogCards()}</div>`:'<p class="empty">管理员暂未开放全部课程，已授权课程可在学习中心查看。</p>'}</div>`;}
 function detail(){
  const level=Math.min(5,Math.max(0,Math.round(Number(course.difficulty)||0)));
  const lessons=allLessons();
@@ -84,7 +85,7 @@ async function refreshView(){await restoreView(viewSnapshot());}
 async function goHistory(delta){if(navRestoring)return;const target=navIndex+delta;if(target<0||target>=navHistory.length)return;navIndex=target;navRestoring=true;updateArrows();try{await restoreView(navHistory[target]);}finally{navRestoring=false;updateArrows();}}
 function render(){pageBackdrop.remove();stage.innerHTML=page==='login'?login():page==='loading'?'<main class="boot-screen"><p>正在连接课程服务…</p></main>':sidebar()+`<main>${page==='home'?home():page==='catalog'?catalog():page==='detail'&&course?detail():page==='player'?player():kinds[page]?resources():'<div class="content">正在载入…</div>'}</main>`;if(account&&page!=='login'&&page!=='loading'){stage.prepend(pageBackdrop);pageBackdrop.querySelector('video').play().catch(()=>{});}else pageBackdrop.querySelector('video').pause();resize();fitAccountLabel();recordView();}
 function stopPaymentPolling(){clearTimeout(payTimer);payTimer=null;payPollAbort?.abort();payPollAbort=null;}
-function showModal(title,body,actions='',style=''){stopPaymentPolling();paySeq++;const withX=style.split(/\s+/).includes('buy-modal');modal.className=style;modal.innerHTML=`<h2>${esc(title)}</h2>${withX?'<button type="button" class="modal-x" data-action="dismiss" aria-label="关闭">×</button>':''}<div class="modal-body">${body}</div><div>${actions}${withX?'':btn('关闭','dismiss')}</div>`;if(!modal.open)modal.showModal();}
+function showModal(title,body,actions='',style=''){stopPaymentPolling();paySeq++;const withX=style.split(/\s+/).some(name=>name==='buy-modal'||name==='account-modal');modal.className=style;modal.innerHTML=`<h2>${esc(title)}</h2>${withX?'<button type="button" class="modal-x" data-action="dismiss" aria-label="关闭">×</button>':''}<div class="modal-body">${body}</div><div>${actions}${withX?'':btn('关闭','dismiss')}</div>`;if(!modal.open)modal.showModal();}
 function resetSession(){pendingPaymentOrders.clear();window.okplayApi.invalidateSession();viewSeq++;searchSeq++;account=null;navHistory=[];navIndex=-1;data=null;groups=[];course=null;captchaCredentials=null;stopPlayback(true);modal.close();page='login';render();}
 addEventListener('session-expired',resetSession);
 function loginError(message){const el=document.querySelector('#login-error');if(el)el.textContent=message;}
@@ -143,7 +144,7 @@ async function openResource(id){
  showModal(item.title,`<div class="resource-detail-layout"><div>${picture(item.imageUrl,'resource-detail-image')}</div><div><p class="resource-description">${esc(item.description||'暂无说明')}</p><textarea class="download-address" readonly aria-label="资源获取地址">${esc(item.downloadUrl||'')}</textarea><p class="external-error" role="alert"></p></div></div>`,btn('获取','external','btn primary'),'resource-detail-modal');
  }catch(error){if(seq===searchSeq&&modal.open&&modalToken===paySeq)showModal('资源详情',errorView(error.message,'resource:'+id));}
 }
-function buyCourse(id){const item=data.available.categories.flatMap(c=>c.courses).find(c=>c.id===id);if(!item)return;pickedCourse=item;externalUrl=safeUrl(item.purchaseUrl||'');showModal(item.title,`<div class="resource-detail-layout"><div>${picture(item.coverUrl,'resource-detail-image')}</div><div><p class="purchase-price">${item.amount==null?'':'¥ '+Number(item.amount).toFixed(2)}</p><p class="subtle">${item.chapterCount} 章 · ${item.lessonCount} 课时${item.difficulty?' · 难易度 '+Number(item.difficulty)+' 星':''}</p><p class="resource-description">${esc(item.intro||'暂无课程简介')}</p><p class="purchase-notice">请选择  微信 / 支付宝 扫码。</p><p class="external-error" role="alert"></p></div></div>`,(Number(item.amount)>0?btn(asset('pay-wechat','pay-btn-icon')+'微信扫码','pay-wechat','btn pay-wechat-btn')+btn(asset('pay-alipay','pay-btn-icon')+'支付宝扫码','pay-alipay','btn pay-alipay-btn'):''),'resource-detail-modal buy-modal');}
+function buyCourse(id){const item=data.available.categories.flatMap(c=>c.courses).find(c=>c.id===id);if(!item)return;pickedCourse=item;externalUrl=safeUrl(item.purchaseUrl||'');showModal(item.title,`<div class="resource-detail-layout"><div>${picture(item.coverUrl,'resource-detail-image')}</div><div><p class="purchase-price">${item.amount==null?'':'¥ '+Number(item.amount).toFixed(2)}</p><p class="subtle">${item.chapterCount} 章 · ${item.lessonCount} 课时${item.difficulty?' · 难易度 <span class="filled-stars">'+'★'.repeat(Math.min(5,Math.max(0,Math.round(Number(item.difficulty)))))+'</span>':''}</p><p class="resource-description">${esc(item.intro||'暂无课程简介')}</p><p class="purchase-notice">请选择  微信 / 支付宝 扫码。</p><p class="external-error" role="alert"></p></div></div>`,(Number(item.amount)>0?btn(asset('pay-wechat','pay-btn-icon')+'微信扫码','pay-wechat','btn pay-wechat-btn')+btn(asset('pay-alipay','pay-btn-icon')+'支付宝扫码','pay-alipay','btn pay-alipay-btn'):''),'resource-detail-modal buy-modal');}
 async function startPayment(channel='wechat'){
  const item=pickedCourse;if(paymentCreating||!item||!(Number(item.amount)>0))return;
  paymentCreating=true;
@@ -236,7 +237,7 @@ async function openAccount(){
   return Number.isSafeInteger(level?.level)&&level.level>=0&&typeof level.name==='string'&&level.name.trim()
    ?'Lv.'+level.level+' · '+level.name.trim():'暂未设置';
  };
- showModal('我的账号',`<p>账号：${esc(snapshot.username)}</p><p>学员等级：<span id="account-student-level" aria-live="polite">${esc(levelLabel(snapshot))}</span></p>${snapshot.expiresAt?'<p>有效期至 '+esc(new Date(snapshot.expiresAt).toLocaleDateString('zh-CN'))+'</p>':''}<p>版本 ${esc(appVersion||'—')}</p>`,btn('在线咨询','support','btn outline')+btn('退出登录','logout','btn primary'));
+ showModal('我的账号',`<p>账号：${esc(snapshot.username)}</p><p>学员等级：<span id="account-student-level" aria-live="polite">${esc(levelLabel(snapshot))}</span></p>${snapshot.expiresAt?'<p>有效期至 '+esc(new Date(snapshot.expiresAt).toLocaleDateString('zh-CN'))+'</p>':''}<p>版本 ${esc(appVersion||'—')}</p>`,btn(asset('consult-vbchat','consult-icon')+'在线咨询','support','btn toolbar-consult')+btn('退出登录','logout','btn primary'),'account-modal');
  const modalToken=paySeq;
  try{
   const {account:profile}=await api('/auth/me');
@@ -254,6 +255,42 @@ async function contact(){
  try{const {settings}=await api('/contact');if(!modal.open||seq!==searchSeq||modalToken!==paySeq)return;
  showModal('在线咨询',`<div class="consult-brand">${brand('consult-logo')}</div><figure class="consult-qr"><figcaption>扫码添加企业微信</figcaption>${picture(settings.qr1,'contact-qr','企业微信二维码')}</figure><dl class="consult-rows">${[['客服热线1',settings.hotline1],['客服热线2',settings.hotline2],['OK基地邮箱',settings.email],['企业微信',settings.wechatId]].map(([name,value])=>`<div><dt>${name}</dt><dd>${esc(value||'—')}</dd></div>`).join('')}</dl>`,btn('知道了','dismiss','btn primary'),'consult-modal');
  }catch(error){if(seq===searchSeq&&modal.open&&modalToken===paySeq)showModal('在线咨询',errorView(error.message,'support'));}
+}
+function openRegister(){
+ if(regCodeTimer){clearInterval(regCodeTimer);regCodeTimer=null;}
+ showModal('注册账号',`<label class="dialog-label" for="reg-username">用户名</label><input id="reg-username" maxlength="32" autocomplete="username" placeholder="4–32 位字母、数字或下划线"><label class="dialog-label" for="reg-password">设置密码</label><input id="reg-password" type="password" maxlength="128" autocomplete="new-password" placeholder="至少 8 位，含字母和数字"><label class="dialog-label" for="reg-password2">确认密码</label><input id="reg-password2" type="password" maxlength="128" autocomplete="new-password" placeholder="再输入一次密码"><label class="dialog-label" for="reg-invite">邀请码</label><input id="reg-invite" maxlength="32" placeholder="请输入邀请码"><label class="dialog-label" for="reg-phone">手机号</label><input id="reg-phone" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="请输入 11 位手机号"><div class="reg-code-row"><input id="reg-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="短信验证码"><button type="button" class="btn outline" data-action="sms-code">获取验证码</button></div><p id="reg-status" role="status"></p>`,btn('注册','register-submit','btn primary'),'register-modal');
+ document.querySelector('#reg-username').focus();
+}
+async function sendRegisterSmsCode(){
+ const button=modal.querySelector('[data-action="sms-code"]'),phoneInput=document.querySelector('#reg-phone'),status=document.querySelector('#reg-status');
+ if(!button||button.disabled||!phoneInput)return;
+ const phone=phoneInput.value.trim(),inviteCode=(document.querySelector('#reg-invite')?.value||'').trim();
+ if(!/^[A-Za-z0-9]{6,32}$/.test(inviteCode)){status.textContent='请输入有效邀请码';return;}
+ if(!/^1[3-9]\d{9}$/.test(phone)){status.textContent='请输入正确的 11 位手机号';return;}
+ button.disabled=true;button.textContent='发送中…';status.textContent='';
+ try{
+  const result=await api('/auth/sms-code',{method:'POST',body:{phone,inviteCode}});
+  status.textContent='验证码已发送，5 分钟内有效';
+  let left=Math.max(1,Number(result.retryAfterSeconds)||60);
+  const tick=()=>{const el=modal.querySelector('[data-action="sms-code"]');if(!el){clearInterval(regCodeTimer);regCodeTimer=null;return;}if(left<=0){clearInterval(regCodeTimer);regCodeTimer=null;el.disabled=false;el.textContent='获取验证码';}else{el.textContent=left+'s 后重发';left-=1;}};
+  tick();regCodeTimer=setInterval(tick,1000);
+ }catch(error){button.disabled=false;button.textContent='获取验证码';status.textContent=error.message;}
+}
+async function submitRegister(){
+ const username=document.querySelector('#reg-username')?.value.trim()||'',inviteCode=(document.querySelector('#reg-invite')?.value||'').trim(),phone=document.querySelector('#reg-phone')?.value.trim()||'',code=document.querySelector('#reg-code')?.value.trim()||'',password=document.querySelector('#reg-password')?.value||'',password2=document.querySelector('#reg-password2')?.value||'',status=document.querySelector('#reg-status'),button=modal.querySelector('[data-action="register-submit"]');
+ if(!status)return;
+ if(!/^[A-Za-z0-9_]{4,32}$/.test(username)){status.textContent='用户名需 4–32 位，只能包含字母、数字、下划线';return;}
+ if(!/^[A-Za-z0-9]{6,32}$/.test(inviteCode)){status.textContent='请输入有效邀请码';return;}
+if(!/^1[3-9]\d{9}$/.test(phone)){status.textContent='请输入正确的 11 位手机号';return;}
+ if(!/^\d{6}$/.test(code)){status.textContent='请输入 6 位短信验证码';return;}
+ if(!/^(?=.*[A-Za-z])(?=.*\d).{8,128}$/.test(password)){status.textContent='密码至少 8 位，且同时包含字母和数字';return;}
+ if(password!==password2){status.textContent='两次输入的密码不一致';return;}
+ if(button)button.disabled=true;
+ try{
+  const result=await api('/auth/register',{method:'POST',body:{username,inviteCode,phone,code,password}});
+  pendingRegisterAccount=result.account.username;
+  showModal('注册成功',`<p>账号：<b>${esc(result.account.username)}</b></p><p>请使用该账号和刚才的密码登录。</p>`,btn('去登录','register-done','btn primary'));
+ }catch(error){if(status)status.textContent=error.message;if(button)button.disabled=false;}
 }
 function openActivation(){showModal('激活课程','<label class="dialog-label" for="activation-code">课程激活码</label><input id="activation-code" autocomplete="off" maxlength="128" placeholder="请输入激活码"><p id="activation-status" role="status"></p>',btn('激活','activation-submit','btn primary'));document.querySelector('#activation-code').focus();}
 async function activateCourse(){const field=document.querySelector('#activation-code'),status=document.querySelector('#activation-status'),button=modal.querySelector('[data-action="activation-submit"]');if(!field||button.disabled)return;const modalToken=paySeq,code=field.value.trim();if(!code){status.textContent='请输入激活码';return;}button.disabled=true;try{const result=await api('/activation-codes/redeem',{method:'POST',body:{code}});const resultData=await bootstrap();data=resultData;if(page==='home')render();if(modal.open&&modalToken===paySeq)showModal('激活课程',`<p>${esc(result.courseTitle)}${result.granted?'已激活，已加入我的课程。':'已授权，无需重复激活。'}</p>`);}catch(error){if(modal.open&&modalToken===paySeq&&document.querySelector('#activation-status')){status.textContent=error.message;button.disabled=false;}}}
@@ -341,6 +378,10 @@ document.addEventListener('click',event=>{
  else if(action==='logout'){await stopPlayback();try{await api('/auth/logout',{method:'POST'});resetSession();}catch(error){showModal('退出失败',errorView(error.message,'logout'));}}
  else if(action==='support')await contact();
  else if(action==='legal')await window.desktop.openExternal(param==='icp'?'https://beian.miit.gov.cn/':'https://beian.mps.gov.cn/');
+ else if(action==='register')openRegister();
+ else if(action==='sms-code')void sendRegisterSmsCode();
+ else if(action==='register-submit')void submitRegister();
+ else if(action==='register-done'){modal.close();const input=document.querySelector('#account');if(input&&pendingRegisterAccount){input.value=pendingRegisterAccount;document.querySelector('#password')?.focus();pendingRegisterAccount='';}}
  else if(action==='dismiss'){if(authSubmitting)return;searchSeq++;clearTimeout(searchTimer);if(captcha)closeCaptcha();else modal.close();}
  };
  task().catch(error=>{if(page==='login')loginError(error.message);else showModal('操作失败',`<p>${esc(error.message)}</p>`);});

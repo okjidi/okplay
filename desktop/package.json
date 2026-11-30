@@ -1,6 +1,6 @@
 {
   "name": "okplay-desktop",
-  "version": "0.5.13",
+  "version": "0.5.16",
   "private": true,
   "main": "main.cjs",
   "scripts": {
@@ -13,13 +13,16 @@
     "dist:candidate": "electron-builder --win --publish never --config.directories.output=release-candidate && node tools/make-update-feed.cjs release-candidate && npm run verify:release",
     "verify:release": "node tools/verify-release.cjs release-candidate",
     "update:feed": "node tools/make-update-feed.cjs",
-    "dist:release": "electron-builder --win --publish never --config.directories.output=release && node tools/make-update-feed.cjs release"
+    "dist:release": "electron-builder --win --publish never --config.directories.output=release && node tools/make-update-feed.cjs release",
+    "start:mac": "electron .",
+    "shortcut:mac": "node scripts/create-mac-app.mjs"
   },
   "productName": "OKPlay",
   "description": "OK基地课程桌面客户端",
   "devDependencies": {
     "@electron/asar": "4.3.4",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "electron": "45.5.0"
   },
   "build": {
     "appId": "cn.okbase.okplay.desktop",

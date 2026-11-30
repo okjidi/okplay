@@ -46,6 +46,8 @@ OK基地课程**专用桌面播放器**，基于 Electron。
 
 **macOS** —— 只提供源码安装（见下方「源码安装」）。
 
+> 下面这条是仓库根目录的旧版客户端；**当前 0.5.x 桌面端**（`desktop/`）的 macOS 源码安装见 [desktop/README.md](desktop/README.md#macos-源码安装)。
+
 ### 源码安装（Windows / macOS）
 
 前提：**Node.js LTS（≥20）** 与 **git**。

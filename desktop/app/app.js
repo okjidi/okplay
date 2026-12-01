@@ -93,6 +93,21 @@ async function refreshView(){await restoreView(viewSnapshot());}
 async function goHistory(delta){if(navRestoring)return;const target=navIndex+delta;if(target<0||target>=navHistory.length)return;navIndex=target;navRestoring=true;updateArrows();try{await restoreView(navHistory[target]);}finally{navRestoring=false;updateArrows();}}
 function render(){pageBackdrop.remove();stage.innerHTML=page==='login'?login():page==='loading'?'<main class="boot-screen"><p>正在连接课程服务…</p></main>':sidebar()+`<main>${page==='home'?home():page==='catalog'?catalog():page==='detail'&&course?detail():page==='player'?player():kinds[page]?resources():'<div class="content">正在载入…</div>'}</main>`;if(account&&page!=='login'&&page!=='loading'){stage.prepend(pageBackdrop);pageBackdrop.querySelector('video').play().catch(()=>{});}else pageBackdrop.querySelector('video').pause();resize();fitAccountLabel();recordView();}
 function stopPaymentPolling(){clearTimeout(payTimer);payTimer=null;payPollAbort?.abort();payPollAbort=null;}
+async function showInviteHelp(){
+ let text='邀请码由客服发放。\n请先在登录页点「在线咨询」联系客服获取，再回到注册弹框填写。';
+ try{const result=await api('/invite-help');if(result&&typeof result.text==='string'&&result.text.trim())text=result.text;}catch{}
+ const dialog=document.createElement('dialog');dialog.className='invite-help-modal';
+ const heading=document.createElement('h2');heading.textContent='获取邀请码';
+ const body=document.createElement('p');body.className='invite-help-text';body.textContent=text;
+ const actions=document.createElement('div');
+ const close=document.createElement('button');close.type='button';close.className='btn primary';close.textContent='关闭';
+ close.addEventListener('click',()=>dialog.close());
+ actions.appendChild(close);
+ dialog.append(heading,body,actions);
+ document.body.appendChild(dialog);
+ dialog.addEventListener('close',()=>dialog.remove());
+ dialog.showModal();
+}
 function showModal(title,body,actions='',style=''){stopPaymentPolling();paySeq++;const withX=style.split(/\s+/).some(name=>name==='buy-modal'||name==='account-modal');modal.className=style;modal.innerHTML=`<h2>${esc(title)}</h2>${withX?'<button type="button" class="modal-x" data-action="dismiss" aria-label="关闭">×</button>':''}<div class="modal-body">${body}</div><div>${actions}${withX?'':btn('关闭','dismiss')}</div>`;if(!modal.open)modal.showModal();const payIcon=title==='微信扫码支付'?'pay-wechat':title==='支付宝扫码支付'?'pay-alipay':null;if(payIcon){const img=document.createElement('img');img.src='assets/'+payIcon+'.png';img.alt='';img.className='pay-title-icon';modal.querySelector('h2')?.prepend(img);}}
 function resetSession(){pendingPaymentOrders.clear();window.okplayApi.invalidateSession();viewSeq++;searchSeq++;account=null;navHistory=[];navIndex=-1;data=null;groups=[];course=null;captchaCredentials=null;stopPlayback(true);modal.close();page='login';render();}
 addEventListener('session-expired',resetSession);
@@ -326,7 +341,7 @@ async function submitPasswordReset(){
 function openRegister(){
  if(automaticInstallStarting)return;
  if(regCodeTimer){clearInterval(regCodeTimer);regCodeTimer=null;}
- showModal('注册账号',`<label class="dialog-label" for="reg-username"><span class="req-star">*</span>用户名<span class="req-required">（必填）</span></label><input id="reg-username" maxlength="32" autocomplete="username" placeholder="4–32 位字母、数字或下划线"><label class="dialog-label" for="reg-password"><span class="req-star">*</span>设置密码<span class="req-required">（必填）</span></label><input id="reg-password" type="password" maxlength="128" autocomplete="new-password" placeholder="至少 8 位，含字母和数字"><label class="dialog-label" for="reg-password2"><span class="req-star">*</span>确认密码<span class="req-required">（必填）</span></label><input id="reg-password2" type="password" maxlength="128" autocomplete="new-password" placeholder="再输入一次密码"><label class="dialog-label" for="reg-invite"><span class="req-star">*</span>邀请码<span class="req-required">（必填）</span></label><input id="reg-invite" maxlength="32" placeholder="请输入邀请码"><label class="dialog-label" for="reg-phone">手机号</label><input id="reg-phone" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="请输入 11 位手机号"><label class="dialog-label" for="reg-code">短信验证码</label><div class="reg-code-row"><input id="reg-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="短信验证码"><button type="button" class="btn sms-code-btn" data-action="sms-code">获取验证码</button></div><p id="reg-status" role="status"></p>`,btn('注册','register-submit','btn primary'),'register-modal');
+ showModal('注册账号',`<label class="dialog-label" for="reg-username"><span class="req-star">*</span>用户名<span class="req-required">（必填）</span></label><input id="reg-username" maxlength="32" autocomplete="username" placeholder="4–32 位字母、数字或下划线"><label class="dialog-label" for="reg-password"><span class="req-star">*</span>设置密码<span class="req-required">（必填）</span></label><input id="reg-password" type="password" maxlength="128" autocomplete="new-password" placeholder="至少 8 位，含字母和数字"><label class="dialog-label" for="reg-password2"><span class="req-star">*</span>确认密码<span class="req-required">（必填）</span></label><input id="reg-password2" type="password" maxlength="128" autocomplete="new-password" placeholder="再输入一次密码"><label class="dialog-label" for="reg-invite"><span class="req-star">*</span>邀请码<span class="req-required">（必填）</span></label><div class="reg-invite-row"><input id="reg-invite" maxlength="32" placeholder="请输入邀请码"><button type="button" class="btn invite-help-btn" data-action="invite-help">获取邀请码</button></div><label class="dialog-label" for="reg-phone">手机号</label><input id="reg-phone" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="请输入 11 位手机号"><label class="dialog-label" for="reg-code">短信验证码</label><div class="reg-code-row"><input id="reg-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="短信验证码"><button type="button" class="btn sms-code-btn" data-action="sms-code">获取验证码</button></div><p id="reg-status" role="status"></p>`,btn('注册','register-submit','btn primary'),'register-modal');
  document.querySelector('#reg-username').focus();
 }
 async function sendRegisterSmsCode(){
@@ -456,6 +471,7 @@ document.addEventListener('click',event=>{
  else if(action==='sms-code')void sendRegisterSmsCode();
  else if(action==='register-submit')void submitRegister();
  else if(action==='register-done'){modal.close();const input=document.querySelector('#account');if(input&&pendingRegisterAccount){input.value=pendingRegisterAccount;document.querySelector('#password')?.focus();pendingRegisterAccount='';}}
+ else if(action==='invite-help')void showInviteHelp();
  else if(action==='dismiss'){if(authSubmitting)return;searchSeq++;clearTimeout(searchTimer);if(captcha)closeCaptcha();else modal.close();}
  };
  task().catch(error=>{if(page==='login')loginError(error.message);else showModal('操作失败',`<p>${esc(error.message)}</p>`);});

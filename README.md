@@ -44,33 +44,51 @@ OK基地课程**专用桌面播放器**，基于 Electron。
 > **免安装版没有安装器，所以不会自动建桌面图标** —— 双击解压目录里的
 > `创建桌面快捷方式.bat` 即可补上。源码安装同理，跑 `npm run shortcut`。
 
-**macOS** —— 只提供源码安装（见下方「源码安装」）。
+**macOS** —— Release 附件只有 Windows 安装包；macOS 一律走源码安装，安装的是当前 0.5.x 桌面端（`desktop/`）。
 
-> 下面这条是仓库根目录的旧版客户端；**当前 0.5.x 桌面端**（`desktop/`）的 macOS 源码安装见 [desktop/README.md](desktop/README.md#macos-源码安装)。
-
-### 源码安装（Windows / macOS）
+### 源码安装
 
 前提：**Node.js LTS（≥20）** 与 **git**。
 
-**Windows**
+**Windows（当前 0.5.x 桌面端）**
+
+推荐直接用 Release 里的 `OKPlay-<版本>-x64.exe` 安装版，不折腾源码。
+
+确实要从源码跑：
 
 ```bash
 git clone https://github.com/okjidi/okplay.git
 cd okplay
+git checkout v0.5.56
+cd desktop
 npm install
-npm start            # 先跑一次，确认窗口能打开（这一步同时完成构建）
-npm run shortcut     # 可选：在桌面建 okplay.lnk，以后双击就能开
+npm start        # 使用仓库内置的 runtime-45.5.0
 ```
 
-**macOS**
+**macOS（当前 0.5.x 桌面端）**
 
 ```bash
+# 前提：macOS 12+、Node.js ≥ 20、git
 git clone https://github.com/okjidi/okplay.git
 cd okplay
-npm install
-npm start            # 先跑一次，确认窗口能打开（这一步同时完成构建）
-npm run shortcut     # 可选：在桌面生成 okplay.app
+git checkout v0.5.56      # 安装指定版本；以后升级：git fetch --tags && git checkout <新版本>
+cd desktop
+npm install               # 下载 macOS 版 Electron，约 100–150 MB
+npm run start:mac         # 首次启动；确认能登录、课程列表正常
+npm run shortcut:mac      # 可选：生成 ~/Desktop/okplay.app，以后双击启动
 ```
+
+macOS 说明：
+
+- Release 附件**不含 macOS 安装包**。未签名/未公证的 `.app` 在 macOS 上会被 Gatekeeper 判定「已损坏」，所以官方只提供源码安装 —— 运行的是 Electron 官方已签名并公证的二进制。
+- `npm run shortcut:mac` 生成的 `~/Desktop/okplay.app` 不弹终端；启动日志在 `/tmp/okplay-start.log`，打不开先看它。
+- 若首次运行提示「无法打开 Electron」，执行一次：
+  `xattr -dr com.apple.quarantine node_modules/electron/dist/Electron.app`
+- 重新生成快捷方式前先删掉旧的 `~/Desktop/okplay.app`；图标不对时 `killall Finder`。
+- **macOS 没有应用内自动更新**：升级 = `git fetch --tags && git checkout <新版本>` → `cd desktop && npm install` → 重新 `npm run shortcut:mac`。
+- macOS 窗口是自绘标题栏（没有红黄绿按钮），最小化/最大化/关闭用右上角自绘按钮。
+
+> 仓库根目录还保留旧版客户端（`npm start`），**学员请用上面的 `desktop/` 0.5.x 客户端**。
 
 > `npm run shortcut` 每次会先跑 `npm run build`，所以单独先建图标也不会出现
 > 「双击没反应」—— 但如果构建失败，它会直接报错退出。

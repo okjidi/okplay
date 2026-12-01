@@ -7,21 +7,24 @@
 ## macOS 源码安装
 
 Windows 只发安装包；macOS 未签名/未公证，走源码安装（运行的是 Electron 官方已签名二进制，不受 Gatekeeper 拦截）。
+GitHub Release 附件**不含 macOS 包**，按下面步骤装当前 0.5.x 桌面端。
 
-前提：Node.js ≥ 20、git。
+前提：macOS 12+、Node.js ≥ 20、git。
 
 ```bash
 git clone https://github.com/okjidi/okplay.git
-cd okplay/desktop
+cd okplay
+git checkout v0.5.56   # 指定版本；升级：git fetch --tags && git checkout <新版本>
+cd desktop
 npm install            # 会安装 macOS 版 Electron（约 100–150 MB）
-npx electron .         # 或 npm run start:mac，确认窗口能开
-npm run shortcut:mac   # 可选：在桌面生成 okplay.app
+npm run start:mac      # 首次启动，确认能登录
+npm run shortcut:mac   # 可选：在桌面生成 ~/Desktop/okplay.app
 ```
 
 说明：
 - `npm run shortcut:mac` 生成 `~/Desktop/okplay.app`，双击启动、不弹终端；日志在 `/tmp/okplay-start.log`
 - 首次提示「无法打开 Electron」时执行一次：`xattr -dr com.apple.quarantine node_modules/electron/dist/Electron.app`
-- mac 上没有 Windows 自动更新/安装器；升级就是 `git pull` + 重新 `npm install`
+- mac 上没有 Windows 自动更新/安装器；升级就是 `git fetch --tags && git checkout <新版本>` + `npm install` + 重新生成快捷方式
 - 窗口是自绘标题栏（无红黄绿按钮），最小化/最大化/关闭用右上角自绘按钮
 
 ## 界面与数据

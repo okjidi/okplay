@@ -77,7 +77,7 @@ function detail(){
 }
 function openCourseNotes(){
  const raw=String(course?.notesDownloadUrl||'').trim();if(!raw)return;
- showModal('课程笔记下载',`<p>点“去下载”将在系统浏览器打开网盘地址。提取码保留在下方，也可手动复制。</p><textarea id="notes-url" class="download-address" readonly aria-label="课程笔记下载地址">${esc(raw)}</textarea><p id="notes-download-error" role="alert"></p>`,btn('去下载','notes-open','btn primary'));
+ showModal('课程笔记下载',`<p>点“去下载”将在系统浏览器打开网盘地址。提取码保留在下方，也可手动复制。</p><textarea id="notes-url" class="download-address" readonly aria-label="课程笔记下载地址">${esc(raw)}</textarea><p id="notes-download-error" role="alert"></p>`,btn('去下载','notes-open','btn login-gradient-btn'));
 }
 function resourceCards(items){return `<div class="resource-grid">${items.map(item=>`<button class="pane resource-card" data-action="resource:${esc(item.id)}"><span class="resource-cover material-cover">${picture(item.imageUrl,'',item.title)}</span><h3>${esc(item.title)}</h3></button>`).join('')}</div>`;}
 function resourceResults(){if(resourceLoading)return '<div class="resource-grid" aria-busy="true"><p class="empty" role="status">正在载入资源…</p></div>';if(resourceError)return errorView(resourceError);if(!resourceItems.length)return '<p class="empty">当前二级目录下还没有内容</p>';const max=Math.ceil(resourceTotal/resourceLimit);return resourceCards(resourceItems)+(max>1?`<div class="resource-pagination">${resourcePage>0?btn('上一页','resource-prev'):''}<span>${resourcePage+1} / ${max} 页 · ${esc(resourceTotal)} 条</span>${resourcePage+1<max?btn('下一页','resource-next'):''}</div>`:'');}
@@ -100,7 +100,7 @@ async function showInviteHelp(){
  const heading=document.createElement('h2');heading.innerHTML=brand('invite-help-logo')+'<span>获取邀请码</span>';
  const body=document.createElement('p');body.className='invite-help-text';body.textContent=text;
  const actions=document.createElement('div');
- const close=document.createElement('button');close.type='button';close.className='btn primary';close.textContent='关闭';
+ const close=document.createElement('button');close.type='button';close.className='btn login-gradient-btn';close.textContent='关闭';
  close.addEventListener('click',()=>dialog.close());
  actions.appendChild(close);
  dialog.append(heading,body,actions);
@@ -164,7 +164,7 @@ async function openResource(id){
  const seq=++searchSeq,module=page;showModal('资源详情','<p>正在载入…</p>');const modalToken=paySeq;
  try{const {item}=await api(`/resources/${kinds[module]}/item/${encode(id)}`);if(seq!==searchSeq||page!==module||!modal.open||modalToken!==paySeq)return;
  externalUrl=safeUrl((item.downloadUrl||'').trim().split(/\s+/)[0]);
- showModal(item.title,`<div class="resource-detail-layout"><div>${picture(item.imageUrl,'resource-detail-image')}</div><div><p class="resource-description">${esc(item.description||'暂无说明')}</p><textarea class="download-address" readonly aria-label="资源获取地址">${esc(item.downloadUrl||'')}</textarea><p class="external-error" role="alert"></p></div></div>`,btn('获取','external','btn primary'),'resource-detail-modal');
+ showModal(item.title,`<div class="resource-detail-layout"><div>${picture(item.imageUrl,'resource-detail-image')}</div><div><p class="resource-description">${esc(item.description||'暂无说明')}</p><textarea class="download-address" readonly aria-label="资源获取地址">${esc(item.downloadUrl||'')}</textarea><p class="external-error" role="alert"></p></div></div>`,btn('获取','external','btn login-gradient-btn'),'resource-detail-modal');
  }catch(error){if(seq===searchSeq&&modal.open&&modalToken===paySeq)showModal('资源详情',errorView(error.message,'resource:'+id));}
 }
 function buyCourse(id){const item=data.available.categories.flatMap(c=>c.courses).find(c=>c.id===id);if(!item)return;pickedCourse=item;externalUrl=safeUrl(item.purchaseUrl||'');showModal(item.title,`<div class="resource-detail-layout"><div>${picture(item.coverUrl,'resource-detail-image')}</div><div><p class="purchase-price">${item.amount==null?'':'¥ '+Number(item.amount).toFixed(2)}</p><p class="subtle">${esc(item.chapterCount)} 章 · ${esc(item.lessonCount)} 课时${item.difficulty?' · 难易度 <span class="filled-stars">'+'★'.repeat(Math.min(5,Math.max(0,Math.round(Number(item.difficulty)))))+'</span>':''}</p><p class="resource-description">${esc(item.intro||'暂无课程简介')}</p><p class="purchase-notice">请选择  微信 / 支付宝 扫码。</p><p class="external-error" role="alert"></p></div></div>`,(Number(item.amount)>0?btn(asset('pay-wechat','pay-btn-icon')+'微信扫码','pay-wechat','btn pay-wechat-btn')+btn(asset('pay-alipay','pay-btn-icon')+'支付宝扫码','pay-alipay','btn pay-alipay-btn'):''),'resource-detail-modal buy-modal');}
@@ -276,7 +276,7 @@ async function openAccount(){
 async function contact(){
  const seq=++searchSeq;showModal('在线咨询','<p>正在载入…</p>');const modalToken=paySeq;
  try{const {settings}=await api('/contact');if(!modal.open||seq!==searchSeq||modalToken!==paySeq)return;
- showModal('在线咨询',`<div class="consult-brand">${brand('consult-logo')}</div><figure class="consult-qr"><figcaption>扫码添加企业微信</figcaption>${picture(settings.qr1,'contact-qr','企业微信二维码')}</figure><dl class="consult-rows">${[['客服热线1',settings.hotline1],['客服热线2',settings.hotline2],['OK基地邮箱',settings.email],['企业微信',settings.wechatId]].map(([name,value])=>`<div><dt>${name}</dt><dd>${esc(value||'—')}</dd></div>`).join('')}</dl>`,btn('知道了','dismiss','btn primary'),'consult-modal');
+ showModal('在线咨询',`<div class="consult-brand">${brand('consult-logo')}</div><figure class="consult-qr"><figcaption>扫码添加企业微信</figcaption>${picture(settings.qr1,'contact-qr','企业微信二维码')}</figure><dl class="consult-rows">${[['客服热线1',settings.hotline1],['客服热线2',settings.hotline2],['OK基地邮箱',settings.email],['企业微信',settings.wechatId]].map(([name,value])=>`<div><dt>${name}</dt><dd>${esc(value||'—')}</dd></div>`).join('')}</dl>`,btn('知道了','dismiss','btn login-gradient-btn'),'consult-modal');
  }catch(error){if(seq===searchSeq&&modal.open&&modalToken===paySeq)showModal('在线咨询',errorView(error.message,'support'));}
 }
 function openForgotPassword(username=document.querySelector('#account')?.value.trim()||''){
@@ -335,7 +335,7 @@ async function submitPasswordReset(){
   const result=await api('/auth/password-reset',{method:'POST',body:{username,phone,code,password}});
   if(!current())return;
   pendingRegisterAccount=result.username;
-  showModal('密码已重置',`<p>账号：<b>${esc(result.username)}</b></p><p>请用新密码登录。</p>`,btn('去登录','reset-done','btn primary'));
+  showModal('密码已重置',`<p>账号：<b>${esc(result.username)}</b></p><p>请用新密码登录。</p>`,btn('去登录','reset-done','btn login-gradient-btn'));
  }catch(error){if(current()){status.textContent=error.message;button.disabled=false;}}
 }
 function openRegister(){
@@ -372,10 +372,10 @@ if(!/^1[3-9]\d{9}$/.test(phone)){status.textContent='请输入正确的 11 位�
  try{
   const result=await api('/auth/register',{method:'POST',body:{username,inviteCode,phone,code,password}});
   pendingRegisterAccount=result.account.username;
-  showModal('注册成功',`<p>账号：<b>${esc(result.account.username)}</b></p><p>请使用该账号和刚才的密码登录。</p>`,btn('去登录','register-done','btn primary'));
+  showModal('注册成功',`<p>账号：<b>${esc(result.account.username)}</b></p><p>请使用该账号和刚才的密码登录。</p>`,btn('去登录','register-done','btn login-gradient-btn'));
  }catch(error){if(status)status.textContent=error.message;if(button)button.disabled=false;}
 }
-function openActivation(){showModal('激活课程','<label class="dialog-label" for="activation-code">课程激活码</label><input id="activation-code" autocomplete="off" maxlength="128" placeholder="请输入激活码"><p id="activation-status" role="status"></p>',btn('激活','activation-submit','btn primary'));document.querySelector('#activation-code').focus();}
+function openActivation(){showModal('激活课程','<label class="dialog-label" for="activation-code">课程激活码</label><input id="activation-code" autocomplete="off" maxlength="128" placeholder="请输入激活码"><p id="activation-status" role="status"></p>',btn('激活','activation-submit','btn login-gradient-btn'));document.querySelector('#activation-code').focus();}
 async function activateCourse(){const field=document.querySelector('#activation-code'),status=document.querySelector('#activation-status'),button=modal.querySelector('[data-action="activation-submit"]');if(!field||button.disabled)return;const modalToken=paySeq,code=field.value.trim();if(!code){status.textContent='请输入激活码';return;}button.disabled=true;try{const result=await api('/activation-codes/redeem',{method:'POST',body:{code}});const resultData=await bootstrap();data=resultData;if(page==='home')render();if(modal.open&&modalToken===paySeq)showModal('激活课程',`<p>${esc(result.courseTitle)}${result.granted?'已激活，已加入我的课程。':'已授权，无需重复激活。'}</p>`);}catch(error){if(modal.open&&modalToken===paySeq&&document.querySelector('#activation-status')){status.textContent=error.message;button.disabled=false;}}}
 function openHomeSearch(){modal.className='resource-search-modal';modal.innerHTML=`<h2>搜索我的课程与其他教程</h2>${searchInput('搜索课程或视频','home-query')}<div id="home-search-results"><p class="empty">输入关键词搜索当前账号的课程与视频</p></div><div>${btn('关闭','dismiss')}</div>`;modal.showModal();document.querySelector('#home-query').focus();}
 function homeSearch(query){const term=query.trim().toLowerCase();return term?[...data.courses.map(c=>({...c,action:'owned',image:c.coverUrl})),...data.videos.map(v=>({...v,action:'standalone',image:v.coverUrl}))].filter(i=>i.title.toLowerCase().includes(term)).map(i=>`<button class="home-search-row" data-action="${i.action}:${esc(i.id)}">${picture(i.image)}<span>${esc(i.title)}</span></button>`).join('')||'<p class="empty">没有找到匹配的课程或视频</p>':'<p class="empty">输入关键词搜索当前账号的课程与视频</p>';}
@@ -476,7 +476,7 @@ document.addEventListener('click',event=>{
  };
  task().catch(error=>{if(page==='login')loginError(error.message);else showModal('操作失败',`<p>${esc(error.message)}</p>`);});
 });
-stage.insertAdjacentHTML('beforebegin',`<header class="titlebar"><div class="title-brand">${brand('brand')}<span class="win-title">OKPlay - OK基地</span></div><div class="nav-arrows"><button class="nav-arrow" data-nav="back" aria-label="后退" title="后退">←</button><button class="nav-arrow" data-nav="forward" aria-label="前进" title="前进">→</button><button class="nav-refresh" data-nav="refresh" aria-label="刷新" title="刷新">刷新</button></div><div class="window-actions">${['min','max','close'].map((id,i)=>`<button data-window="${id}" aria-label="${['最小化','最大化或还原','关闭'][i]}"><i class="${id}"></i></button>${id==='min'?'<button type="button" class="window-update" hidden>更新</button>':''}`).join('')}</div></header>`);
+stage.insertAdjacentHTML('beforebegin',`<header class="titlebar"><div class="title-brand">${brand('brand')}<span class="win-title">OKPlay - OK基地</span></div><div class="nav-arrows"><button class="nav-arrow" data-nav="back" aria-label="后退" title="后退">←</button><button class="nav-arrow" data-nav="forward" aria-label="前进" title="前进">→</button><button class="nav-refresh" data-nav="refresh" aria-label="刷新" title="刷新">刷新</button></div><div class="window-actions">${['min','max','close'].map((id,i)=>`${id==='min'?'<button type="button" class="window-update" hidden>更新</button>':''}<button data-window="${id}" aria-label="${['最小化','最大化或还原','关闭'][i]}"><i class="${id}"></i></button>`).join('')}</div></header>`);
 const updateButton=document.querySelector('.window-update');
 // 不在检测到新版本时立刻显示按钮：后台静默下载完成后再出现，
 // 避免用户以为「点一下就能装」却撞上仍在下载的任务。
@@ -500,23 +500,15 @@ async function silentAutoUpdate(version){
   // 后台下载期间不显示按钮；下载完成后才出现。
   const status=await window.desktop.downloadUpdate();
   if(status!=='ready'){showUpdateButton(version,{retry:true});return;}
-  showUpdateButton(version,{downloaded:true});
-  let idleSince=0;
+  // 下载完成不显示按钮，直接安装并重启；只避开正在进行的支付/注册/登录。
   while(true){
-   const idle=automaticInstallIdle();
-   if(idle){
-    if(!idleSince)idleSince=Date.now();
-    if(Date.now()-idleSince>=120000){
-     await stopPlayback();
-     // 清理期间用户可能打开注册/开始支付；提交安装前重新检查，不跨异步间隙猜空闲。
-     if(!automaticInstallIdle()){idleSince=0;continue;}
-     automaticInstallStarting=true;
-     try{stopPaymentPolling();await window.desktop.installUpdate();}finally{automaticInstallStarting=false;}
-     return;
-    }
-   }
-   else idleSince=0;
-   await new Promise(done=>setTimeout(done,15000));
+   if(!automaticInstallIdle()){await new Promise(done=>setTimeout(done,1000));continue;}
+   await stopPlayback();
+   // 清理期间用户可能打开注册/开始支付；提交安装前重新检查。
+   if(!automaticInstallIdle()){await new Promise(done=>setTimeout(done,1000));continue;}
+   automaticInstallStarting=true;
+   try{stopPaymentPolling();await window.desktop.installUpdate();}finally{automaticInstallStarting=false;}
+   return;
   }
  }catch{showUpdateButton(version,{retry:true});}
 }

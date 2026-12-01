@@ -2,6 +2,33 @@
 
 双击「启动新版OKPlay.cmd」或运行 `npm start`，使用正式学员账号登录。运行时已包含，不依赖旧项目目录。
 
+## 安装（0.5.57）
+
+### Windows
+从 [Releases](https://github.com/okjidi/okplay/releases) 下载 `OKPlay-<版本>-x64.exe` 安装（装到用户目录，不弹 UAC）。首次运行被 SmartScreen 拦一下时点「更多信息」→「仍要运行」。
+
+### macOS（源码安装）
+Release 附件**只有 Windows 包**。macOS 未签名/未公证的 `.app` 会被 Gatekeeper 判「已损坏」，所以走源码安装（运行的是 Electron 官方已签名二进制）。
+
+前提：macOS 12+、Node.js ≥ 20、git。
+
+```bash
+git clone https://github.com/okjidi/okplay.git
+cd okplay
+git checkout v0.5.57      # 升级：git fetch --tags && git checkout <新版本>
+cd desktop
+npm install               # 下载 macOS 版 Electron，约 100–150 MB
+npm run start:mac         # 首次启动，确认能登录
+npm run shortcut:mac      # 可选：桌面生成 ~/Desktop/okplay.app
+```
+
+- 首次提示「无法打开 Electron」：`xattr -dr com.apple.quarantine node_modules/electron/dist/Electron.app`
+- 启动日志：`/tmp/okplay-start.log`
+- macOS 没有应用内自动更新：升级 = 切到新 tag → `cd desktop && npm install` → 重新 `npm run shortcut:mac`
+- 窗口是自绘标题栏，最小化/最大化/关闭用右上角自绘按钮
+
+> 本仓库根目录是旧版客户端源码；上面的 `desktop/` 才是当前 0.5.x 桌面端。
+
 ## 界面与数据
 
 正常启动连接 https://learn.okyolo.com，课程、独立视频、目录/分页/搜索/详情、咨询、课程激活与支付均走正式接口。失败时显示实际错误，不回退演示数据。

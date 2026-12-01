@@ -462,11 +462,15 @@ document.addEventListener('click',event=>{
 });
 stage.insertAdjacentHTML('beforebegin',`<header class="titlebar"><div class="title-brand">${brand('brand')}<span class="win-title">OKPlay - OK基地</span></div><div class="nav-arrows"><button class="nav-arrow" data-nav="back" aria-label="后退" title="后退">←</button><button class="nav-arrow" data-nav="forward" aria-label="前进" title="前进">→</button><button class="nav-refresh" data-nav="refresh" aria-label="刷新" title="刷新">刷新</button></div><div class="window-actions">${['min','max','close'].map((id,i)=>`<button data-window="${id}" aria-label="${['最小化','最大化或还原','关闭'][i]}"><i class="${id}"></i></button>${id==='min'?'<button type="button" class="window-update" hidden>更新</button>':''}`).join('')}</div></header>`);
 const updateButton=document.querySelector('.window-update');
+// 不在检测到新版本时立刻显示按钮：后台静默下载完成后再出现，
+// 避免用户以为「点一下就能装」却撞上仍在下载的任务。
+function showUpdateButton(version,{downloaded=false,retry=false}={}){
+ updateButton.title=retry?'下载失败，点击重试':downloaded?'安装已下载的新版本 '+version:'下载新版 '+version;
+ updateButton.hidden=false;
+}
 window.desktop.checkUpdate().then(version=>{
  if(!version)return;
- updateButton.title='下载新版 '+version;
- updateButton.hidden=false;
- void silentAutoUpdate();
+ void silentAutoUpdate(version);
 }).catch(()=>{});
 // 全静默自动升级：后台下载 → 等播放停止满 2 分钟 → 安装并重启。
 // 手动「更新」按钮保留作兜底；QA 环境由主进程关闭此逻辑。
@@ -474,17 +478,19 @@ function automaticInstallIdle(){
  return !automaticInstallStarting&&updateCriticalRequests===0&&!paymentCreating&&!payPollAbort&&!loginBusy&&!authSubmitting&&
   (!media||media.paused)&&!(modal.open&&(modal.classList.contains('register-modal')||modal.querySelector('.payment-view')));
 }
-async function silentAutoUpdate(){
+async function silentAutoUpdate(version){
  try{
-  if(!await window.desktop.autoUpdate?.())return;
-  // 先等空闲再下载：避免一启动就占满带宽，也让手动「更新」按钮不被后台下载抢占。
+  if(!await window.desktop.autoUpdate?.()){showUpdateButton(version);return;}
+  // 后台下载期间不显示按钮；下载完成后才出现。
+  const status=await window.desktop.downloadUpdate();
+  if(status!=='ready'){showUpdateButton(version,{retry:true});return;}
+  showUpdateButton(version,{downloaded:true});
   let idleSince=0;
   while(true){
    const idle=automaticInstallIdle();
    if(idle){
     if(!idleSince)idleSince=Date.now();
     if(Date.now()-idleSince>=120000){
-     if(await window.desktop.downloadUpdate()!=='ready')return;
      await stopPlayback();
      // 清理期间用户可能打开注册/开始支付；提交安装前重新检查，不跨异步间隙猜空闲。
      if(!automaticInstallIdle()){idleSince=0;continue;}
@@ -496,7 +502,7 @@ async function silentAutoUpdate(){
    else idleSince=0;
    await new Promise(done=>setTimeout(done,15000));
   }
- }catch{}
+ }catch{showUpdateButton(version,{retry:true});}
 }
 let updateDownloading=false;
 window.desktop.onUpdateProgress(percent=>{

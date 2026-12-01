@@ -7,12 +7,12 @@ function harness({request=async()=>({}),stopPlayback=async()=>{}}={}){
  const modal={open:false,register:false,payment:false,classList:{contains:kind=>kind==='register-modal'&&modal.register},querySelector:()=>modal.payment?{}:null};
  const prefix=source.slice(source.indexOf("'use strict';")+13,source.indexOf('const pages='));
  const gateStart=source.indexOf('function automaticInstallIdle()');
- const silentStart=source.indexOf('async function silentAutoUpdate()');
+ const silentStart=source.indexOf('async function silentAutoUpdate(');
  const gate=gateStart<0?'':source.slice(gateStart,silentStart);
  const silent=source.slice(silentStart,source.indexOf('window.desktop.onUpdateProgress',silentStart));
  const context={modal,document:{querySelector:()=>modal.payment?{}:null},media:null,paymentCreating:false,payPollAbort:null,loginBusy:false,authSubmitting:false,
   window:{okplayApi:{request},desktop:{autoUpdate:async()=>true,downloadUpdate:async()=>{downloads++;return 'ready';},installUpdate:async()=>{installs++;return false;}}},
-  Date:{now:()=>now},setTimeout:done=>{timers.push(done);},stopPlayback,stopPaymentPolling:()=>{}};
+  Date:{now:()=>now},setTimeout:done=>{timers.push(done);},stopPlayback,stopPaymentPolling:()=>{},showUpdateButton:()=>{}};
  vm.runInNewContext(`${prefix}\n${gate}\n${silent}\nglobalThis.subject={api,idle:typeof automaticInstallIdle==='function'?automaticInstallIdle:null,run:silentAutoUpdate};`,context);
  return {context,modal,subject:context.subject,tick:async()=>{now+=15000;timers.shift()?.();await settle();},installs:()=>installs,downloads:()=>downloads};
 }
@@ -28,15 +28,15 @@ test('automatic installation waits for registration modal and for SMS/register/p
  pending[0]({});pending[1]({});await Promise.all([sms,register]);assert.equal(h.subject.idle(),false);
  pending[2]({});await payment;assert.equal(h.subject.idle(),true);
 });
-test('registration blocks both the silent download and automatic installation until closed',async()=>{
+test('silent download runs while registration is open, but automatic install waits for idle',async()=>{
  const h=harness();h.modal.open=true;h.modal.register=true;
  const done=h.subject.run();await settle();
+ assert.equal(h.downloads(),1);
  for(let i=0;i<12;i++)await h.tick();
- assert.equal(h.downloads(),0);
  assert.equal(h.installs(),0);
  h.modal.open=false;
  for(let i=0;i<10;i++)await h.tick();
- await done;assert.equal(h.downloads(),1);assert.equal(h.installs(),1);
+ await done;assert.equal(h.installs(),1);
 });
 test('password recovery requests keep automatic installation blocked even after the dialog closes',async()=>{
  const pending=[];

@@ -477,13 +477,14 @@ function automaticInstallIdle(){
 async function silentAutoUpdate(){
  try{
   if(!await window.desktop.autoUpdate?.())return;
-  if(await window.desktop.downloadUpdate()!=='ready')return;
+  // 先等空闲再下载：避免一启动就占满带宽，也让手动「更新」按钮不被后台下载抢占。
   let idleSince=0;
   while(true){
    const idle=automaticInstallIdle();
    if(idle){
     if(!idleSince)idleSince=Date.now();
     if(Date.now()-idleSince>=120000){
+     if(await window.desktop.downloadUpdate()!=='ready')return;
      await stopPlayback();
      // 清理期间用户可能打开注册/开始支付；提交安装前重新检查，不跨异步间隙猜空闲。
      if(!automaticInstallIdle()){idleSince=0;continue;}
@@ -497,15 +498,29 @@ async function silentAutoUpdate(){
   }
  }catch{}
 }
+let updateDownloading=false;
 window.desktop.onUpdateProgress(percent=>{
- if(updateButton.disabled)updateButton.textContent=percent===100?'下载完成':'下载 '+percent+'%';
+ updateDownloading=percent<100;
+ updateButton.textContent=percent===100?'下载完成':'下载 '+percent+'%';
+ updateButton.disabled=updateDownloading;
 });
 updateButton.addEventListener('click',async()=>{
  updateButton.disabled=true;
- updateButton.textContent='下载中…';
+ updateButton.textContent=updateDownloading?'下载中…':'下载中…';
  let downloaded=false;
  try{
-  downloaded=await window.desktop.downloadUpdate()==='ready';
+  const status=await window.desktop.downloadUpdate();
+  if(status==='downloading'){
+   updateDownloading=true;
+   updateButton.textContent='下载中…';
+   showModal('更新','<p>更新包正在后台下载，完成后会自动安装，无需重复点击。</p>');
+   return;
+  }
+  if(status==='installing'){
+   showModal('更新','<p>更新正在安装，请稍候。</p>');
+   return;
+  }
+  downloaded=status==='ready';
   if(downloaded){
    updateButton.textContent='安装中…';
    stopPaymentPolling();
@@ -513,8 +528,8 @@ updateButton.addEventListener('click',async()=>{
    if(await window.desktop.installUpdate())return;
   }
  }catch{}
- updateButton.textContent='更新';
- updateButton.disabled=false;
+ updateButton.textContent=updateDownloading?'下载中…':'更新';
+ updateButton.disabled=updateDownloading;
  const message=downloaded?'无法启动安装程序，请稍后重试。':'更新包下载或校验失败，请稍后重试。';
  showModal('更新','<p>'+message+'</p>');
 });

@@ -86,7 +86,7 @@ async function checkForUpdate({ feedUrl, currentVersion, publicKey, fetchImpl = 
 async function downloadUpdate(update,{directory,publicKey,fetchImpl=globalThis.fetch,onProgress=()=>{},signal}){
   update=verifyUpdateManifest(update,publicKey);
   if(!update)throw Error('更新发布签名无效');
-  signal=signal?AbortSignal.any([signal,AbortSignal.timeout(600000)]):AbortSignal.timeout(600000);
+  signal=signal?AbortSignal.any([signal,AbortSignal.timeout(1800000)]):AbortSignal.timeout(1800000);
   const folder=await fs.mkdtemp(path.join(directory,'okplay-update-'));
   const partial=path.join(folder,'update.part');
   const installer=path.join(folder,'OKPlay-Setup.exe');

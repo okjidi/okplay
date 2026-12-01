@@ -28,15 +28,15 @@ test('automatic installation waits for registration modal and for SMS/register/p
  pending[0]({});pending[1]({});await Promise.all([sms,register]);assert.equal(h.subject.idle(),false);
  pending[2]({});await payment;assert.equal(h.subject.idle(),true);
 });
-test('silent download may finish while registration is open, but registration delays automatic installation',async()=>{
+test('registration blocks both the silent download and automatic installation until closed',async()=>{
  const h=harness();h.modal.open=true;h.modal.register=true;
  const done=h.subject.run();await settle();
- assert.equal(h.downloads(),1);
  for(let i=0;i<12;i++)await h.tick();
+ assert.equal(h.downloads(),0);
  assert.equal(h.installs(),0);
  h.modal.open=false;
  for(let i=0;i<10;i++)await h.tick();
- await done;assert.equal(h.installs(),1);
+ await done;assert.equal(h.downloads(),1);assert.equal(h.installs(),1);
 });
 test('password recovery requests keep automatic installation blocked even after the dialog closes',async()=>{
  const pending=[];

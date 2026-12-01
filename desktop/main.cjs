@@ -107,7 +107,12 @@ async function bootstrap(){
   }
  });
  ipcMain.handle('download-app-update',async event=>{
-  if(!trusted(event)||!availableUpdate||downloadController||installerStarting||installerLaunched)return 'failed';
+  if(!trusted(event))return 'failed';
+  if(installerStarting||installerLaunched)return 'installing';
+  if(downloadedInstaller)return 'ready';
+  // 后台静默下载进行中：告诉前端「正在下载」，不要当成失败。
+  if(downloadController)return 'downloading';
+  if(!availableUpdate)return 'failed';
   const updateWindow=win;
   downloadController=new AbortController();
   try{

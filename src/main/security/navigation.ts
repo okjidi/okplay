@@ -1,8 +1,7 @@
-import { shell, type WebContents } from 'electron';
+import type { WebContents } from 'electron';
 
 import { isAllowedNavigationUrl, type AppConfig } from '../config';
 import { log } from '../log';
-import { parseHttpsUrl } from './url';
 
 /**
  * 导航策略。
@@ -12,16 +11,11 @@ import { parseHttpsUrl } from './url';
  * 它防的是「页面里的恶意内容把用户导走」，不是「有人想绕过客户端」。
  */
 export function applyNavigationPolicy(contents: WebContents, config: AppConfig): void {
-  // 新窗口一律不开。外部 https 链接交给系统浏览器。
+  // 新窗口一律不开，也不自动交给系统浏览器 —— 页面被注入时，脚本可以在
+  // 没有用户手势的情况下反复 window.open，把用户导去钓鱼页。要打开外链
+  // 走 IPC（ipc.ts 的 openExternal，由用户点击触发）。
   contents.setWindowOpenHandler(({ url }) => {
-    const target = parseHttpsUrl(url);
-
-    if (target && !isAllowedNavigationUrl(url, config)) {
-      void shell.openExternal(target.toString());
-    } else {
-      log.warn('已拦截新窗口', { url });
-    }
-
+    log.warn('已拦截新窗口', { url });
     return { action: 'deny' };
   });
 
@@ -31,6 +25,12 @@ export function applyNavigationPolicy(contents: WebContents, config: AppConfig):
       event.preventDefault();
       log.warn('已拦截导航', { url });
     }
+  });
+
+  // 子框架（iframe）不参与任何导航：广告/被注入的 frame 不能把用户带走。
+  contents.on('will-frame-navigate', (event) => {
+    event.preventDefault();
+    log.warn('已拦截子框架导航');
   });
 
   contents.on('will-redirect', (event, url) => {

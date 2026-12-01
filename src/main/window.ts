@@ -34,7 +34,7 @@ const DEVTOOLS_SHORTCUTS = new Set(['I', 'J', 'C']);
  */
 export function setupSession(config: AppConfig): void {
   const partition = session.fromPartition(SESSION_PARTITION);
-  applyPermissionPolicy(partition);
+  applyPermissionPolicy(partition, config.origin);
   applyHeaderPolicy(partition, config);
   applyLocalAssetProtocol(partition);
 }

@@ -35,6 +35,8 @@ function createFixture(){
   }
   if(p==='/api/auth/logout'){state.loggedIn=false;await session.cookies.remove(origin,'fixture-session');return new Response(null,{status:204});}
   if(p==='/api/auth/sms-code'&&request.method==='POST'){const {phone,inviteCode}=await request.json();if(!/^[A-Za-z0-9]{6,32}$/.test(String(inviteCode||'')))return json({message:'邀请码无效或已用完，请联系客服'},400);return /^1[3-9]\d{9}$/.test(String(phone))?json({ok:true,retryAfterSeconds:1}):json({message:'手机号格式不正确'},400);}
+  if(p==='/api/auth/password-code'&&request.method==='POST'){const {username,phone}=await request.json();return typeof username==='string'&&username.trim()&&/^1[3-9]\d{9}$/.test(String(phone))?json({ok:true,retryAfterSeconds:1}):json({message:'请输入账号和手机号'},400);}
+  if(p==='/api/auth/password-reset'&&request.method==='POST'){const body=await request.json();return body.username==='okuser88'&&body.phone==='13800138000'&&String(body.code)==='654321'?json({username:'okuser88'}):json({message:'验证码不正确'},400);}
   if(p==='/api/auth/register'&&request.method==='POST'){const body=await request.json();return json({account:{username:String(body.username||'test-user')}});}
   if(p==='/api/contact'){if(state.contactDelay)await new Promise(r=>setTimeout(r,state.contactDelay));return json({settings:{qr1:image,hotline1:'10000',hotline2:'',email:'test@example.com',wechatId:'test'}});}
   if(!state.loggedIn)return json({message:'请先登录'},401);

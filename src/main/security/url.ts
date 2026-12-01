@@ -16,5 +16,7 @@ export function parseHttpsUrl(raw: unknown): URL | null {
   } catch {
     return null;
   }
+  // 带账号密码的 https 链接只用于钓鱼展示；系统浏览器打开它没有正当用途。
+  if (target.username || target.password) return null;
   return target.protocol === 'https:' ? target : null;
 }

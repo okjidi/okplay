@@ -31,19 +31,27 @@ const ALLOWED_PERMISSIONS = new Set<string>(['fullscreen']);
  * **`automatic-fullscreen` 仍然拒绝** —— 那是「无用户手势的自动全屏」，
  * 页面可以在加载时自己弹全屏。我们要的只是用户点按钮触发的全屏，不需要这个。
  */
-export function applyPermissionPolicy(target: Session): void {
-  target.setPermissionRequestHandler((_contents, permission, callback) => {
-    if (ALLOWED_PERMISSIONS.has(permission)) {
+export function applyPermissionPolicy(target: Session, appOrigin: string): void {
+  const sameOrigin = (url: string | undefined): boolean => {
+    try {
+      return new URL(url ?? '').origin === new URL(appOrigin).origin;
+    } catch {
+      return false;
+    }
+  };
+
+  target.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    if (ALLOWED_PERMISSIONS.has(permission) && sameOrigin(details.requestingUrl)) {
       callback(true);
       return;
     }
-    log.warn('已拒绝页面权限请求', { permission });
+    log.warn('已拒绝页面权限请求', { permission, url: details.requestingUrl });
     callback(false);
   });
 
-  target.setPermissionCheckHandler((_contents, permission) => {
-    if (ALLOWED_PERMISSIONS.has(permission)) return true;
-    log.warn('已拒绝页面权限检查', { permission });
+  target.setPermissionCheckHandler((_contents, permission, requestingOrigin) => {
+    if (ALLOWED_PERMISSIONS.has(permission) && sameOrigin(requestingOrigin)) return true;
+    log.warn('已拒绝页面权限检查', { permission, origin: requestingOrigin });
     return false;
   });
 

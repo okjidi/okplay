@@ -1,6 +1,6 @@
 {
   "name": "okplay-desktop",
-  "version": "0.5.33",
+  "version": "0.5.56",
   "private": true,
   "main": "main.cjs",
   "scripts": {

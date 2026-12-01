@@ -63,6 +63,8 @@ export function isAllowedNavigationUrl(rawUrl: string, config: AppConfig): boole
     return false;
   }
   if (target.protocol !== 'https:' && target.protocol !== 'http:') return false;
+  // 带 userinfo 的页面地址不合法：正常业务地址不会带账号密码。
+  if (target.username || target.password) return false;
 
   // 配置的那个 origin **永远**放行，不管打没打包。
   //

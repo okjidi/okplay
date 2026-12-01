@@ -73,3 +73,7 @@ Desktop.ini
 # codegraph 的本地索引（自己带 .gitignore，但那个文件本身不被它忽略，
 # 于是整个目录会冒在 git status 里。这里显式排掉。）
 /.codegraph/
+
+# 学员 Web 与服务端/后台一样是闭源资产：进私有仓库 okjidi/okplay-private，
+# 绝不进这个公开仓库。详见 memory: okplay-private-source-git。
+/student-web/

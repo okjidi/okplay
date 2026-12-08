@@ -1,0 +1,16 @@
+{
+  "name": "okplay-tauri",
+  "private": true,
+  "version": "1.0.4",
+  "description": "OKPlay Tauri 桌面端（本地 UI + 远程 API 代理）",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build --no-bundle",
+    "bundle": "tauri build",
+    "sign-update": "node scripts/sign-tauri-update.mjs"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

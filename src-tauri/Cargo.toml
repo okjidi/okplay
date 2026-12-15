@@ -1,6 +1,6 @@
 [package]
 name = "okplay-tauri"
-version = "1.0.19"
+version = "1.0.20"
 description = "OKPlay desktop (Tauri)"
 edition = "2021"
 

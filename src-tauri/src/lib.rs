@@ -292,6 +292,79 @@ fn percent_decode(input: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
+fn request_header<'a>(request: &'a tiny_http::Request, name: &'static str) -> Option<&'a str> {
+    request
+        .headers()
+        .iter()
+        .find(|item| item.field.equiv(name))
+        .map(|item| item.value.as_str())
+}
+
+/// 只接受本机 UI 页面发起的请求；挡住 DNS rebinding 与跨站 CSRF。
+fn local_request_allowed(state: &AppState, request: &tiny_http::Request, require_origin: bool) -> bool {
+    let local = local_ui_origin();
+    let local_host = local
+        .trim_start_matches("http://")
+        .trim_start_matches("https://")
+        .to_ascii_lowercase();
+    let host = match request_header(request, "Host") {
+        Some(value) => value.trim().to_ascii_lowercase(),
+        None => return false,
+    };
+    if host != local_host && host != format!("localhost:{PORT}") {
+        return false;
+    }
+    if let Some(site) = request_header(request, "Sec-Fetch-Site") {
+        if site.eq_ignore_ascii_case("cross-site") {
+            return false;
+        }
+    }
+    let local = local.to_ascii_lowercase();
+    let ui_origin = state.ui_origin.trim_end_matches('/').to_ascii_lowercase();
+    match request_header(request, "Origin") {
+        Some(origin) => {
+            let origin = origin.trim().to_ascii_lowercase();
+            if origin != local && origin != ui_origin {
+                return false;
+            }
+        }
+        None if require_origin => {
+            let same_origin = request_header(request, "Sec-Fetch-Site")
+                .is_some_and(|site| site.eq_ignore_ascii_case("same-origin"));
+            if !same_origin {
+                return false;
+            }
+        }
+        None => {}
+    }
+    if let Some(referer) = request_header(request, "Referer") {
+        let referer = referer.trim().to_ascii_lowercase();
+        if !referer.starts_with(&format!("{local}/")) && !referer.starts_with(&format!("{ui_origin}/")) {
+            return false;
+        }
+    }
+    true
+}
+
+/// 校验原始与百分号解码后的路径，挡编码绕过和反斜杠。
+fn proxy_path_allowed(raw_path: &str) -> bool {
+    if !raw_path.starts_with('/') || raw_path.starts_with("//") {
+        return false;
+    }
+    if raw_path.contains('\\') || raw_path.split('/').any(|part| part == "..") {
+        return false;
+    }
+    match percent_decode(raw_path) {
+        Some(decoded) => {
+            !decoded.contains('\\')
+                && !decoded.contains('\0')
+                && !decoded.chars().any(|c| c.is_control())
+                && !decoded.split('/').any(|part| part == "..")
+        }
+        None => false,
+    }
+}
+
 fn static_response(state: &AppState, request: &tiny_http::Request) -> Response<Cursor<Vec<u8>>> {
     let raw_path = request.url().split('?').next().unwrap_or("/").to_string();
     let decoded = match percent_decode(&raw_path) {
@@ -449,7 +522,7 @@ fn proxy_error(status: u16, message: &str) -> Response<Cursor<Vec<u8>>> {
 
 fn proxy_request(state: &AppState, request: &mut tiny_http::Request) -> Response<Cursor<Vec<u8>>> {
     let path = request.url().split('?').next().unwrap_or("");
-    if path.contains('\\') || path.split('/').any(|part| part == "..") {
+    if !proxy_path_allowed(path) {
         return proxy_error(400, "请求路径不合法");
     }
     let target = format!("{}{}", state.proxy_origin, request.url());
@@ -474,8 +547,6 @@ fn proxy_request(state: &AppState, request: &mut tiny_http::Request) -> Response
             builder = builder.header("Content-Type", item.value.as_str());
         } else if item.field.equiv("Range") {
             builder = builder.header("Range", item.value.as_str());
-        } else if item.field.equiv("X-OkPlay-Session") {
-            builder = builder.header("X-OkPlay-Session", item.value.as_str());
         } else if item.field.equiv("Accept") {
             has_accept = true;
             builder = builder.header("Accept", item.value.as_str());
@@ -551,7 +622,22 @@ fn proxy_request(state: &AppState, request: &mut tiny_http::Request) -> Response
 
 fn handle(state: &AppState, mut request: tiny_http::Request) {
     // 本地 UI 与 API 同源：静态文件由本机服务提供，/api 与 /uploads 反代到生产。
-    let response = if request.url().starts_with("/api/") || request.url().starts_with("/uploads/") {
+    let path = request.url().split('?').next().unwrap_or("/").to_string();
+    let is_api = path.starts_with("/api/") || path.starts_with("/uploads/");
+    let mutating = !matches!(
+        request.method().as_str().to_ascii_uppercase().as_str(),
+        "GET" | "HEAD" | "OPTIONS"
+    );
+    if !local_request_allowed(state, &request, mutating && is_api) {
+        let response = if is_api {
+            proxy_error(403, "请求来源不受信任")
+        } else {
+            empty(403)
+        };
+        let _ = request.respond(response);
+        return;
+    }
+    let response = if is_api {
         proxy_request(state, &mut request)
     } else {
         static_response(state, &request)
@@ -877,4 +963,21 @@ pub fn run() {
         })
         .run(tauri::generate_context!())
         .expect("运行 OKPlay 失败");
+}
+
+#[cfg(test)]
+mod proxy_path_tests {
+    use super::proxy_path_allowed;
+
+    #[test]
+    fn blocks_encoded_and_backslash_traversal() {
+        assert!(proxy_path_allowed("/api/auth/me"));
+        assert!(proxy_path_allowed("/uploads/covers/abc.webp"));
+        assert!(!proxy_path_allowed("/api/../admin/api/accounts"));
+        assert!(!proxy_path_allowed("/api/%2e%2e/admin/api/accounts"));
+        assert!(!proxy_path_allowed("/api/%2E%2E%2Fadmin"));
+        assert!(!proxy_path_allowed("/api/..%5cadmin"));
+        assert!(!proxy_path_allowed("//evil.example/api"));
+        assert!(!proxy_path_allowed("/api/%zz"));
+    }
 }

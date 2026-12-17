@@ -167,8 +167,9 @@ async function fitResourceToScreen(){
   const grid=document.querySelector('.resource-grid'),main=document.querySelector('main');
   if(!grid||!main)return;
   const cols=getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length||1;
-  // 高度 >= 800（内容区可视高度）放 3 行，否则 2 行；始终只在这两档之间。
-  const rows=main.clientHeight>=800?3:2;
+  // 默认 3 行；只有窗口被压到极矮（内容区 < 600）时才降到 2 行。
+  // macOS 默认窗口比 Windows 矮，800 的门槛会让默认只出 2 行。
+  const rows=main.clientHeight>=600?3:2;
   const limit=cols*rows;
   if(limit!==resourceLimit){resourceLimit=limit;resourcePage=0;await loadResourceItems();}
  }finally{resourceFitting=false;}

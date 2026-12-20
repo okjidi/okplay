@@ -356,17 +356,20 @@ async function submitPasswordReset(){
   showModal('密码已重置',`<p>账号：<b>${esc(result.username)}</b></p><p>请用新密码登录。</p>`,btn('去登录','reset-done','btn login-gradient-btn'));
  }catch(error){if(current()){status.textContent=error.message;button.disabled=false;}}
 }
-function openRegister(){
+async function openRegister(){
  if(automaticInstallStarting)return;
  if(regCodeTimer){clearInterval(regCodeTimer);regCodeTimer=null;}
- showModal('注册账号',`<label class="dialog-label" for="reg-username"><span class="req-star">*</span>用户名<span class="req-required">（必填）</span></label><input id="reg-username" maxlength="32" autocomplete="username" placeholder="4–32 位字母、数字或下划线"><label class="dialog-label" for="reg-password"><span class="req-star">*</span>设置密码<span class="req-required">（必填）</span></label><input id="reg-password" type="password" maxlength="128" autocomplete="new-password" placeholder="至少 8 位，含字母和数字"><label class="dialog-label" for="reg-password2"><span class="req-star">*</span>确认密码<span class="req-required">（必填）</span></label><input id="reg-password2" type="password" maxlength="128" autocomplete="new-password" placeholder="再输入一次密码"><label class="dialog-label" for="reg-invite"><span class="req-star">*</span>邀请码<span class="req-required">（必填）</span></label><div class="reg-invite-row"><input id="reg-invite" maxlength="32" placeholder="请输入邀请码"><button type="button" class="btn invite-help-btn" data-action="invite-help">获取邀请码</button></div><label class="dialog-label" for="reg-phone">手机号</label><input id="reg-phone" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="请输入 11 位手机号"><label class="dialog-label" for="reg-code">短信验证码</label><div class="reg-code-row"><input id="reg-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="短信验证码"><button type="button" class="btn sms-code-btn" data-action="sms-code">获取验证码</button></div><p id="reg-status" role="status"></p>`,btn('注册','register-submit','btn login-gradient-btn'),'register-modal');
- document.querySelector('#reg-username').focus();
+ let inviteRequired=true;
+ try{const config=await api('/auth/config');if(config&&typeof config.inviteRequired==='boolean')inviteRequired=config.inviteRequired;}catch{}
+ const inviteField=inviteRequired?`<label class="dialog-label" for="reg-invite"><span class="req-star">*</span>邀请码<span class="req-required">（必填）</span></label><div class="reg-invite-row"><input id="reg-invite" maxlength="32" placeholder="请输入邀请码"><button type="button" class="btn invite-help-btn" data-action="invite-help">获取邀请码</button></div>`:'';
+ showModal('注册账号',`<label class="dialog-label" for="reg-username"><span class="req-star">*</span>用户名<span class="req-required">（必填）</span></label><input id="reg-username" maxlength="32" autocomplete="username" placeholder="4–32 位字母、数字或下划线"><label class="dialog-label" for="reg-password"><span class="req-star">*</span>设置密码<span class="req-required">（必填）</span></label><input id="reg-password" type="password" maxlength="128" autocomplete="new-password" placeholder="至少 8 位，含字母和数字"><label class="dialog-label" for="reg-password2"><span class="req-star">*</span>确认密码<span class="req-required">（必填）</span></label><input id="reg-password2" type="password" maxlength="128" autocomplete="new-password" placeholder="再输入一次密码">${inviteField}<label class="dialog-label" for="reg-phone">手机号</label><input id="reg-phone" inputmode="numeric" maxlength="11" autocomplete="tel" placeholder="请输入 11 位手机号"><label class="dialog-label" for="reg-code">短信验证码</label><div class="reg-code-row"><input id="reg-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="短信验证码"><button type="button" class="btn sms-code-btn" data-action="sms-code">获取验证码</button></div><p id="reg-status" role="status"></p>`,btn('注册','register-submit','btn login-gradient-btn'),'register-modal');
+ document.querySelector('#reg-username')?.focus();
 }
 async function sendRegisterSmsCode(){
  const button=modal.querySelector('[data-action="sms-code"]'),phoneInput=document.querySelector('#reg-phone'),status=document.querySelector('#reg-status');
  if(!button||button.disabled||!phoneInput)return;
- const phone=phoneInput.value.trim(),inviteCode=(document.querySelector('#reg-invite')?.value||'').trim();
- if(!/^[A-Za-z0-9]{6,32}$/.test(inviteCode)||!/[A-Za-z]/.test(inviteCode)||!/\d/.test(inviteCode)){status.textContent='邀请码需包含字母和数字，且不能全数字或全字母';return;}
+ const inviteInput=document.querySelector('#reg-invite'),phone=phoneInput.value.trim(),inviteCode=(inviteInput?.value||'').trim();
+ if(inviteInput&&(!/^[A-Za-z0-9]{6,32}$/.test(inviteCode)||!/[A-Za-z]/.test(inviteCode)||!/\d/.test(inviteCode))){status.textContent='邀请码需包含字母和数字，且不能全数字或全字母';return;}
  if(!/^1[3-9]\d{9}$/.test(phone)){status.textContent='请输入正确的 11 位手机号';return;}
  button.disabled=true;button.textContent='发送中…';status.textContent='';
  try{
@@ -378,10 +381,10 @@ async function sendRegisterSmsCode(){
  }catch(error){button.disabled=false;button.textContent='获取验证码';status.textContent=error.message;}
 }
 async function submitRegister(){
- const username=document.querySelector('#reg-username')?.value.trim()||'',inviteCode=(document.querySelector('#reg-invite')?.value||'').trim(),phone=document.querySelector('#reg-phone')?.value.trim()||'',code=document.querySelector('#reg-code')?.value.trim()||'',password=document.querySelector('#reg-password')?.value||'',password2=document.querySelector('#reg-password2')?.value||'',status=document.querySelector('#reg-status'),button=modal.querySelector('[data-action="register-submit"]');
+ const username=document.querySelector('#reg-username')?.value.trim()||'',inviteInput=document.querySelector('#reg-invite'),inviteCode=(inviteInput?.value||'').trim(),phone=document.querySelector('#reg-phone')?.value.trim()||'',code=document.querySelector('#reg-code')?.value.trim()||'',password=document.querySelector('#reg-password')?.value||'',password2=document.querySelector('#reg-password2')?.value||'',status=document.querySelector('#reg-status'),button=modal.querySelector('[data-action="register-submit"]');
  if(!status)return;
  if(!/^[A-Za-z0-9_]{4,32}$/.test(username)){status.textContent='用户名需 4–32 位，只能包含字母、数字、下划线';return;}
- if(!/^[A-Za-z0-9]{6,32}$/.test(inviteCode)||!/[A-Za-z]/.test(inviteCode)||!/\d/.test(inviteCode)){status.textContent='邀请码需包含字母和数字，且不能全数字或全字母';return;}
+ if(inviteInput&&(!/^[A-Za-z0-9]{6,32}$/.test(inviteCode)||!/[A-Za-z]/.test(inviteCode)||!/\d/.test(inviteCode))){status.textContent='邀请码需包含字母和数字，且不能全数字或全字母';return;}
 if(!/^1[3-9]\d{9}$/.test(phone)){status.textContent='请输入正确的 11 位手机号';return;}
  if(!/^\d{6}$/.test(code)){status.textContent='请输入 6 位短信验证码';return;}
  if(!/^(?=.*[A-Za-z])(?=.*\d).{8,128}$/.test(password)){status.textContent='密码至少 8 位，且同时包含字母和数字';return;}

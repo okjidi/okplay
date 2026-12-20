@@ -1,7 +1,7 @@
 {
   "name": "okplay-tauri",
   "private": true,
-  "version": "1.0.22",
+  "version": "1.0.23",
   "description": "OKPlay Tauri 桌面端（本地 UI + 远程 API 代理）",
   "scripts": {
     "tauri": "tauri",
